@@ -5,7 +5,8 @@
 > ([execução](https://github.com/weslehycarmo30-create/Networking-ia/actions/runs/44942097572)):
 > o workflow só passou a valer depois de existir na branch padrão, o que explica por que não
 > disparou nos PRs empilhados. O GitHub marcou só o #1 como mesclado; os #2 a #11 ficaram
-> abertos e redundantes (as bases deles são as branches anteriores). O texto abaixo é o da
+> abertos e redundantes (as bases deles são as branches anteriores) e foram fechados à mão em
+> 27/11/2026, sem perda de código. O texto abaixo é o da
 > revisão original, mantido como registro; onde fala em CI não verificado ou em merge futuro,
 > vale esta nota.
 
@@ -113,8 +114,8 @@ Pontos de atenção:
 - Isso **altera a branch base no remoto**, e por isso só deve ser feito por você ou com o seu
   aval explícito.
 - O GitHub marcou como "Merged" apenas o PR cuja base era a própria `codex/olimpo-002-foundation`
-  (#1); os demais ficam abertos (as bases são as branches anteriores) e podem ser fechados à mão;
-  nada se perde.
+  (#1); os demais ficaram abertos (as bases são as branches anteriores) e foram fechados à mão em
+  27/11/2026; nada se perdeu.
 - O push na base dispara o CI (`push` na `codex/olimpo-002-foundation`): é um bom primeiro
   teste real do workflow.
 - Você perde a revisão separada por PR; use esta tabela como roteiro.
