@@ -685,7 +685,7 @@ export default function App() {
       {nav.screen !== 'landing' && nav.screen !== 'avatar' && <button type="button" className={`profile-chip ${ownProfileIsCurrent ? 'selected' : ''}`} onClick={() => openProfile(profile.id)} aria-label={`Abrir meu perfil demonstrativo, ${profile.displayName}`} aria-current={ownProfileIsCurrent ? 'page' : undefined}><span aria-hidden="true">{avatar}</span><span className="profile-chip-name">{profile.displayName}</span></button>}
     </header>
     <div className={`demo-storage-status ${persistenceStatus.persistent ? '' : 'memory-only'}`} role={persistenceStatus.message ? 'status' : undefined} aria-live={persistenceStatus.message ? 'polite' : undefined}>
-      <span>{persistenceStatus.persistent ? 'DEMONSTRAÇÃO LOCAL · alterações ficam neste navegador.' : 'DEMONSTRAÇÃO LOCAL · alterações ficam apenas nesta sessão.'}</span>
+      <span><b>DEMONSTRAÇÃO</b> · Pessoas e conversas são fictícias. {persistenceStatus.persistent ? 'O que você fizer fica só neste navegador' : 'O que você fizer dura só esta sessão'}; nada é enviado a servidores.</span>
       {persistenceStatus.message && <small>{persistenceStatus.message}</small>}
     </div>
 
