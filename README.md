@@ -29,6 +29,10 @@ salvas). Se os dados gravados não puderem ser lidos como estão, o texto origin
 de qualquer substituição e pode ser baixado em Meu perfil; sem espaço para a cópia, o original
 não é sobrescrito.
 
+## Publicar (GitHub Pages)
+
+`.github/workflows/pages.yml` faz lint, testes e build e publica `dist/` no GitHub Pages a cada push na `codex/olimpo-002-foundation` (ou manualmente, na aba Actions). O build usa o caminho base `/Networking-ia/`, definido em `vite.config.ts`; o servidor de desenvolvimento continua em `/`. A navegação não usa URLs, então não há rotas a redirecionar. Antes da primeira publicação, ative uma vez: **Settings → Pages → Source: GitHub Actions**. Endereço: `https://weslehycarmo30-create.github.io/Networking-ia/`.
+
 ## Organização
 
 - `src/data/territories.ts`: catálogo compartilhado, guia e conteúdo demonstrativo.
