@@ -128,7 +128,7 @@ Cada afirmação sobre persistência foi conferida no código e nos testes autom
 
 ### OLIMPO-086 — documentos depois do merge da cadeia
 
-A cadeia OLIMPO-075 a 085 foi incorporada por fast-forward à `codex/olimpo-002-foundation` (`840bae3..e6ab4a2`) em 21/11/2026, e o CI passou nesse push. Esta nota e o aviso no topo de `docs/REVISAO_PRS.md` registram o resultado: o CI não rodou nos PRs empilhados porque o workflow ainda não existia na branch padrão; o GitHub marcou só o PR #1 como mesclado, e os PRs #2 a #11 ficaram abertos e redundantes. Só documentação mudou.
+A cadeia OLIMPO-075 a 085 foi incorporada por fast-forward à `codex/olimpo-002-foundation` (`840bae3..e6ab4a2`) em 21/11/2026, e o CI passou nesse push. Esta nota e o aviso no topo de `docs/REVISAO_PRS.md` registram o resultado: o CI não rodou nos PRs empilhados porque o workflow ainda não existia na branch padrão; o GitHub marcou só o PR #1 como mesclado, e os PRs #2 a #11 ficaram abertos e redundantes até serem fechados à mão em 27/11/2026. Só documentação mudou.
 
 ## P1 — após validação do núcleo
 
