@@ -130,6 +130,17 @@ Cada afirmação sobre persistência foi conferida no código e nos testes autom
 
 A cadeia OLIMPO-075 a 085 foi incorporada por fast-forward à `codex/olimpo-002-foundation` (`840bae3..e6ab4a2`) em 21/11/2026, e o CI passou nesse push. Esta nota e o aviso no topo de `docs/REVISAO_PRS.md` registram o resultado: o CI não rodou nos PRs empilhados porque o workflow ainda não existia na branch padrão; o GitHub marcou só o PR #1 como mesclado, e os PRs #2 a #11 ficaram abertos e redundantes até serem fechados à mão em 27/11/2026. Só documentação mudou.
 
+### OLIMPO-087 — segurança dos dados locais e robustez da demonstração
+
+- **Perda total de dados (corrigida):** uma sala com mais de 500 mensagens, ou mais de 200 registros de convite, tornava o estado ilegível e a recarga substituía tudo pelos dados iniciais. Agora o adaptador aplica os limites no envio (convites cancelados, que não aparecem em nenhuma tela, são descartados para abrir espaço); estados antigos acima do limite são recuperados com os itens mais recentes; e qualquer texto gravado que não possa ser lido como está é copiado antes, com download em Meu perfil. Se a cópia falhar, o original não é sobrescrito. Reiniciar apaga estado e cópias.
+- **Encontros:** as datas fixas já tinham passado. Agora são relativas ao momento em que a demonstração abre (2, 5, 9 e 12 dias à frente) e um encontro já iniciado não aceita nova inscrição; cancelar continua permitido.
+- **Duas abas:** esta aba adota o que outra gravou, sem regravar, em vez de sobrescrever depois.
+- **Fora de HTTPS/localhost:** ids não dependem mais de `crypto.randomUUID`.
+- **Falha de tela:** uma proteção geral mostra aviso, recarregar e baixar os dados, no lugar de página em branco.
+- **Contagem:** “Presenças simuladas” da capa da praça passou a ser calculada (18), no lugar do número fixo 85.
+
+`npm test` passou para 92 testes; os de perda de dados, datas e abas/ids falhavam antes da mudança. **Não verificado:** celular real pela rede local, download efetivo dos arquivos e leitor de tela na tela de erro.
+
 ## P1 — após validação do núcleo
 
 | Prioridade | Item | Dependências |
