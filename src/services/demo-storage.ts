@@ -12,6 +12,8 @@ export const MAX_DEMO_IMPORT_BYTES = 5 * 1024 * 1024
 export const DEMO_LIMITS = { messagesPerRoom: 500, connections: 200, reports: 4000, notifications: 500, savedMessages: 2500 } as const
 // Prefix of the safety copies kept before stored data that cannot be read as-is is replaced.
 export const DEMO_BACKUP_PREFIX = `${DEMO_STORAGE_KEY}:backup:`
+// Only the newest copies are kept, so they cannot fill the browser storage over time.
+export const DEMO_MAX_BACKUPS = 3
 
 export type PersistedDemoState = {
   version: typeof DEMO_STATE_VERSION
@@ -349,11 +351,25 @@ export function createDemoStateStorage() {
   let protectOriginal = false
 
   // Copies the stored text aside before anything may replace it. False means it is not safe to write.
+  // Keeps at most DEMO_MAX_BACKUPS copies: when storage is full, older copies make room for this one.
   function preserve(raw: string): boolean {
     try {
-      if (!backupKeys().some((key) => window.localStorage.getItem(key) === raw)) {
-        window.localStorage.setItem(`${DEMO_BACKUP_PREFIX}${new Date().toISOString()}`, raw)
+      const existing = backupKeys()
+      if (existing.some((key) => window.localStorage.getItem(key) === raw)) return true
+      const base = `${DEMO_BACKUP_PREFIX}${new Date().toISOString()}`
+      let key = base
+      for (let suffix = 1; window.localStorage.getItem(key) !== null; suffix += 1) key = `${base}-${suffix}`
+      for (;;) {
+        try {
+          window.localStorage.setItem(key, raw)
+          break
+        } catch (error) {
+          const oldest = existing.shift()
+          if (oldest === undefined) throw error
+          window.localStorage.removeItem(oldest)
+        }
       }
+      for (const old of backupKeys().slice(0, -DEMO_MAX_BACKUPS)) window.localStorage.removeItem(old)
       return true
     } catch {
       protectOriginal = true
