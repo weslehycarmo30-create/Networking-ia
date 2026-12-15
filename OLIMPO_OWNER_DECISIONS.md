@@ -4,6 +4,8 @@
 
 Este documento organiza bloqueios que aparecem no [backlog do MVP](OLIMPO_MVP_BACKLOG.md), na [especificação do produto](OLIMPO_PRODUCT_SPEC.md), no [modelo de dados](OLIMPO_DATA_MODEL.md), na [arquitetura 2D/3D](OLIMPO_2D_3D_ARCHITECTURE.md), em [segurança e privacidade](OLIMPO_SECURITY.md) e no [plano de fase 2](OLIMPO_PHASE_2_PLAN.md). O protótipo atual continua local, demonstrativo e baseado em dados fictícios.
 
+> **Recomendações prontas para aprovar (14/12/2026):** D-01, D-02 e D-05 estão explicadas em linguagem simples, com opção recomendada, alternativas, riscos e impacto no código, em [docs/DECISOES_D01_D02_D05.md](docs/DECISOES_D01_D02_D05.md). O estado de cada uma continua **AGUARDANDO APROVAÇÃO DO PROPRIETÁRIO** até a resposta.
+
 ## Decisões que requerem aprovação
 
 ### D-01 — público, elegibilidade e regras da comunidade
