@@ -43,7 +43,7 @@ export default function ConversationSuggestions({ suggestions, draft, onApply }:
 
   return <section className="conversation-suggestions" aria-labelledby="conversation-suggestions-title">
     <div className="conversation-suggestions-heading">
-      <h3 id="conversation-suggestions-title">Sugestões para começar</h3>
+      <h2 id="conversation-suggestions-title">Sugestões para começar</h2>
       <p>Frases estáticas desta demonstração; não são geradas por IA nem enviadas automaticamente.</p>
     </div>
     <div className="conversation-suggestion-list">
@@ -57,7 +57,7 @@ export default function ConversationSuggestions({ suggestions, draft, onApply }:
     </div>
     {pendingSuggestion && <div className="conversation-suggestion-choice" role="group" aria-labelledby="conversation-suggestion-choice-title">
       <div>
-        <h4 id="conversation-suggestion-choice-title">Como usar esta sugestão?</h4>
+        <h3 id="conversation-suggestion-choice-title">Como usar esta sugestão?</h3>
         <p><q>{pendingSuggestion}</q></p>
         <p>Seu rascunho atual continua preservado até você escolher uma opção.</p>
       </div>
