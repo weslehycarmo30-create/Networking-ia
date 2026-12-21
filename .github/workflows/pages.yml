@@ -44,3 +44,17 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v5
+      # The deploy can succeed while the site is broken (wrong base path, missing asset).
+      # Fetch the page, its main script and the share image from the published address.
+      - name: Check the published site
+        env:
+          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
+        run: |
+          fetch() { curl -fsS --retry 6 --retry-delay 10 --retry-all-errors "$@"; }
+          fetch "$PAGE_URL" -o index.html
+          script=$(grep -o 'assets/index-[^"]*\.js' index.html | head -n 1)
+          test -n "$script" || { echo "index.html has no main script"; exit 1; }
+          fetch -o /dev/null "${PAGE_URL}${script}"
+          fetch -o /dev/null "${PAGE_URL}og-image.png"
+          fetch -o /dev/null "${PAGE_URL}favicon.svg"
+          echo "Published site OK: ${PAGE_URL}"
