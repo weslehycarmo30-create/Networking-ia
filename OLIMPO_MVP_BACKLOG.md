@@ -141,6 +141,16 @@ A cadeia OLIMPO-075 a 085 foi incorporada por fast-forward à `codex/olimpo-002-
 
 `npm test` passou para 92 testes; os de perda de dados, datas e abas/ids falhavam antes da mudança. **Não verificado:** celular real pela rede local, download efetivo dos arquivos e leitor de tela na tela de erro.
 
+### OLIMPO-095 e 096 — varredura automática de acessibilidade no site publicado
+
+Em 20 e 22/12/2026 uma varredura automática (agora em [scripts/a11y-audit.js](scripts/a11y-audit.js)) rodou no site publicado, tela por tela, em 1280 px e em 320 px: landing, avatar, Praça 2D e 3D, encontros (antes e depois de se inscrever), sala, diálogo de sinalizar, notificações, salvas, meu perfil, perfil de outra pessoa e descoberta. Ela confere ids repetidos, nomes acessíveis, rótulos, referências ARIA, um h1 por tela, ordem dos títulos, rolagem horizontal, alvos de toque de pelo menos 24×24 px, tabindex positivo e focáveis dentro de aria-hidden.
+
+- **Corrigido (OLIMPO-095):** `aria-controls` do botão de busca da sala apontava para um formulário que só existe com a busca aberta; e a sala pulava de h1 para h3 em “Sugestões para começar”.
+- **Resultado em 22/12 (OLIMPO-096):** nenhum achado em nenhuma tela, nas duas larguras; nenhuma tela rola para o lado em 320 px; o menor alvo de toque mede 30 px.
+- **Limites:** é uma checagem estrutural. Não substitui leitor de tela real, contraste renderizado (já medido na OLIMPO-078) nem celular físico; esses três continuam pendentes, então o P0 de acessibilidade segue aberto.
+
+Para repetir: abra a tela, cole o arquivo no console do navegador (F12) e confira a lista de achados.
+
 ## P1 — após validação do núcleo
 
 | Prioridade | Item | Dependências |
