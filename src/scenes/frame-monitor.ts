@@ -24,9 +24,9 @@ export function createFrameMonitor() {
 
   return {
     /** Feeds one frame. Returns 'slow' or 'healthy' once, on the frame that decides. */
-    tick(deltaSeconds: number, pageHidden: boolean): FrameVerdict {
+    tick(deltaSeconds: number, paused: boolean): FrameVerdict {
       if (decided) return undefined
-      if (pageHidden || !(deltaSeconds >= 0)) {
+      if (paused || !(deltaSeconds >= 0)) {
         resetWindow()
         stallStreak = 0
         return undefined

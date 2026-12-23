@@ -151,6 +151,15 @@ Em 20 e 22/12/2026 uma varredura automática (agora em [scripts/a11y-audit.js](s
 
 Para repetir: abra a tela, cole o arquivo no console do navegador (F12) e confira a lista de achados.
 
+### OLIMPO-097 a 101 — testes, carregamento e robustez da cena 3D
+
+- **097:** 7 testes para comportamentos sem cobertura (notificação lida, navegador que bloqueia o armazenamento local, reações gravadas, consultas a itens inexistentes, aviso gravado de tipo desconhecido). Todas as linhas de `demo.ts` e `demo-storage.ts` passaram a ser exercitadas.
+- **098:** a cena 3D começa a baixar quando o ponteiro ou o foco chega em “Explorar 3D”, sem deixar de ser sob demanda.
+- **099:** React e bibliotecas 3D em pedaços próprios do build ([vite.chunks.ts](vite.chunks.ts)); ficam em cache entre publicações. A primeira visita continua em cerca de 101 kB gzip.
+- **100:** aba em segundo plano e o quadro longo da volta não contam mais como lentidão ([src/scenes/frame-monitor.ts](src/scenes/frame-monitor.ts)); aparelho realmente abaixo de 2 fps ainda cai para o 2D.
+- **101:** contexto WebGL perdido espera até 3 s pela devolução do navegador antes de cair para o 2D, e o monitor de desempenho pausa nesse intervalo ([src/scenes/context-loss.ts](src/scenes/context-loss.ts)). Verificado no navegador com `WEBGL_lose_context`: com devolução a cena continua; sem devolução, cai em 3 s com a mensagem de contexto perdido.
+- **Pendente:** taxa de quadros real do 3D numa janela visível e num celular físico.
+
 ## P1 — após validação do núcleo
 
 | Prioridade | Item | Dependências |
