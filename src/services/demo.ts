@@ -88,6 +88,21 @@ export function createDemoServices({ now = () => new Date() }: { now?: () => Dat
     notifications = createInitialNotifications(connections, notificationPreferences)
   }
 
+  // OLIMPO-103: another tab may have written since this tab last read or wrote, and its
+  // 'storage' event arrives later. Adopting that state first keeps this change from erasing it.
+  // Returns true when the state in memory changed.
+  function adoptExternalChange(): boolean {
+    const change = storage.takeExternalChange()
+    if (!change) return false
+    if (change.raw === null) { restoreInitialState(); return true }
+    let parsed: unknown
+    try { parsed = JSON.parse(change.raw) } catch { return false }
+    const state = validatePersistedDemoState(parsed)
+    if (!state) return false
+    applyState(state)
+    return true
+  }
+
   if (!loaded.state && notifications.length > 0) storage.save(currentState(), { keepNotice: true })
 
   return {
@@ -136,6 +151,7 @@ export function createDemoServices({ now = () => new Date() }: { now?: () => Dat
       listByRoom: (roomId) => (messages[roomId] ?? []).map((message) => ({ ...message, avatar: structuredClone(message.avatar), reactions: message.reactions.map((reaction) => ({ ...reaction })) })),
       getDraft: (roomId) => draftsByRoom[roomId] ?? '',
       setDraft: (roomId, text) => {
+        adoptExternalChange()
         if (!messages[roomId]) throw new Error('A sala selecionada não existe.')
         if (typeof text !== 'string' || text.length > 300) throw new Error('O rascunho deve ter até 300 caracteres.')
         if (text.length === 0) delete draftsByRoom[roomId]
@@ -145,6 +161,7 @@ export function createDemoServices({ now = () => new Date() }: { now?: () => Dat
       listSaved: () => savedMessages.map((reference) => ({ ...reference })),
       isSaved: (messageId) => savedMessages.some((reference) => reference.messageId === messageId),
       toggleSaved: (messageId) => {
+        adoptExternalChange()
         const message = Object.values(messages).flat().find((candidate) => candidate.id === messageId)
         const index = savedMessages.findIndex((reference) => reference.messageId === messageId)
         if (index >= 0) savedMessages.splice(index, 1)
@@ -157,6 +174,7 @@ export function createDemoServices({ now = () => new Date() }: { now?: () => Dat
         return index < 0
       },
       sendToRoom: (roomId, text, replyToMessageId) => {
+        adoptExternalChange()
         if (!messages[roomId]) throw new Error('A sala selecionada não existe.')
         if (messages[roomId].length >= DEMO_LIMITS.messagesPerRoom) throw new Error('Esta sala chegou ao limite de 500 mensagens da demonstração. Seu rascunho foi mantido; exporte os dados ou reinicie a demonstração para continuar.')
         const replySource = replyToMessageId
@@ -180,6 +198,7 @@ export function createDemoServices({ now = () => new Date() }: { now?: () => Dat
         return { ...message, avatar: structuredClone(message.avatar) }
       },
       editInRoom: (roomId, messageId, text) => {
+        adoptExternalChange()
         if (!messages[roomId]) throw new Error('A sala selecionada não existe.')
         const message = messages[roomId].find((candidate) => candidate.id === messageId)
         if (!message) throw new Error('Esta mensagem não existe nesta sala.')
@@ -191,6 +210,7 @@ export function createDemoServices({ now = () => new Date() }: { now?: () => Dat
         return { ...message, avatar: structuredClone(message.avatar), reactions: message.reactions.map((reaction) => ({ ...reaction })) }
       },
       removeFromRoom: (roomId, messageId) => {
+        adoptExternalChange()
         if (!messages[roomId]) throw new Error('A sala selecionada não existe.')
         const message = messages[roomId].find((candidate) => candidate.id === messageId)
         if (!message) throw new Error('Esta mensagem não existe nesta sala.')
@@ -204,6 +224,7 @@ export function createDemoServices({ now = () => new Date() }: { now?: () => Dat
         return { ...message, avatar: structuredClone(message.avatar), reactions: message.reactions.map((reaction) => ({ ...reaction })) }
       },
       toggleReaction: (messageId, emoji) => {
+        adoptExternalChange()
         if (!messageReactionEmojis.includes(emoji)) throw new Error('Selecione uma reação disponível nesta demonstração.')
         const message = Object.values(messages).flat().find((candidate) => candidate.id === messageId)
         if (!message) throw new Error('Esta mensagem não existe nesta demonstração.')
@@ -223,6 +244,7 @@ export function createDemoServices({ now = () => new Date() }: { now?: () => Dat
       },
       listCommunity: () => demoCommunityProfiles.filter((candidate) => candidate.id !== currentProfile.id).map((profile) => structuredClone(profile)),
       updateAvatar: (avatarId) => {
+        adoptExternalChange()
         const avatar: Avatar | undefined = demoAvatars.find((candidate) => candidate.id === avatarId)
         if (!avatar) throw new Error('O avatar selecionado não existe.')
         currentProfile = { ...currentProfile, avatar: structuredClone(avatar) }
@@ -234,6 +256,7 @@ export function createDemoServices({ now = () => new Date() }: { now?: () => Dat
       listConnections: () => connections.map((connection) => ({ ...connection })),
       listForProfile: (profileId) => connections.filter((connection) => connection.fromProfileId === profileId || connection.toProfileId === profileId).map((connection) => ({ ...connection })),
       requestConnection: (toProfileId) => {
+        adoptExternalChange()
         if (!findProfile(toProfileId)) throw new Error('O perfil de destino não existe na demonstração.')
         if (toProfileId === currentProfile.id) throw new Error('Você já está vendo o seu perfil.')
         if (hasPendingConnection(connections, currentProfile.id, toProfileId)) throw new Error('Este pedido demonstrativo já foi enviado.')
@@ -258,6 +281,7 @@ export function createDemoServices({ now = () => new Date() }: { now?: () => Dat
         return { ...connection }
       },
       respondToInvite: (inviteId, recipientProfileId, decision) => {
+        adoptExternalChange()
         const index = connections.findIndex((connection) => connection.id === inviteId)
         if (index < 0) throw new Error('Este convite não existe na demonstração.')
         if (!findProfile(recipientProfileId)) throw new Error('O perfil destinatário não existe na demonstração.')
@@ -267,6 +291,7 @@ export function createDemoServices({ now = () => new Date() }: { now?: () => Dat
         return { ...updated }
       },
       cancelInvite: (inviteId, senderProfileId) => {
+        adoptExternalChange()
         const index = connections.findIndex((connection) => connection.id === inviteId)
         if (index < 0) throw new Error('Este convite não existe na demonstração.')
         const updated = cancelConnection(connections[index], senderProfileId)
@@ -278,6 +303,7 @@ export function createDemoServices({ now = () => new Date() }: { now?: () => Dat
     reports: {
       hasReport: (targetType, targetId) => reports.some((report) => report.targetType === targetType && report.targetId === targetId),
       submit: (input) => {
+        adoptExternalChange()
         if (reports.some((report) => report.targetType === input.targetType && report.targetId === input.targetId)) {
           throw new Error('Este item já foi sinalizado nesta demonstração.')
         }
@@ -305,6 +331,7 @@ export function createDemoServices({ now = () => new Date() }: { now?: () => Dat
         })),
       isRegistered: (eventId, profileId) => eventRegistrations.some((registration) => registration.eventId === eventId && registration.profileId === profileId),
       register: (eventId, profileId) => {
+        adoptExternalChange()
         const event = demoEvents.find((candidate) => candidate.id === eventId)
         if (!event) throw new Error('Este encontro nao existe nesta demonstracao.')
         if (profileId !== currentProfile.id) throw new Error('Somente o participante atual pode se inscrever nesta demonstracao.')
@@ -319,6 +346,7 @@ export function createDemoServices({ now = () => new Date() }: { now?: () => Dat
         return { ...registration }
       },
       cancelRegistration: (eventId, profileId) => {
+        adoptExternalChange()
         if (profileId !== currentProfile.id) throw new Error('Somente o participante atual pode cancelar esta inscricao.')
         const index = eventRegistrations.findIndex((registration) => registration.eventId === eventId && registration.profileId === profileId)
         if (index < 0) throw new Error('Esta inscricao demonstrativa nao esta ativa.')
@@ -332,12 +360,14 @@ export function createDemoServices({ now = () => new Date() }: { now?: () => Dat
       unreadCount: () => notifications.filter((notification) => !notification.readAt).length,
       getPreferences: () => ({ ...notificationPreferences }),
       setPreference: (key, enabled) => {
+        adoptExternalChange()
         notificationPreferences = { ...notificationPreferences, [key]: enabled }
         if (!enabled) notifications = notifications.filter((notification) => notificationPreferenceEnabled(notificationPreferences, notification.kind))
         saveState()
         return { ...notificationPreferences }
       },
       markAsRead: (notificationId) => {
+        adoptExternalChange()
         const index = notifications.findIndex((notification) => notification.id === notificationId)
         if (index < 0) throw new Error('Esta notificacao demonstrativa nao existe.')
         if (!notifications[index].readAt) {
@@ -347,6 +377,7 @@ export function createDemoServices({ now = () => new Date() }: { now?: () => Dat
         return { ...notifications[index] }
       },
       markAllAsRead: () => {
+        adoptExternalChange()
         const unread = notifications.filter((notification) => !notification.readAt).length
         if (unread === 0) return 0
         notifications = markNotificationsRead(notifications, new Date().toISOString())
@@ -365,16 +396,9 @@ export function createDemoServices({ now = () => new Date() }: { now?: () => Dat
         return saveState()
       },
       // Another tab changed the stored data: adopt it so this tab does not overwrite it later.
-      syncExternalChange: (raw) => {
-        if (raw === null) { restoreInitialState(); return true }
-        let parsed: unknown
-        try { parsed = JSON.parse(raw) }
-        catch { return false }
-        const state = validatePersistedDemoState(parsed)
-        if (!state) return false
-        applyState(state)
-        return true
-      },
+      // The event's value can be older than what is stored now (this tab may have adopted and
+      // written since), so the current stored value is read instead of trusting the event.
+      syncExternalChange: () => adoptExternalChange(),
       reset: () => {
         storage.reset()
         currentRoomId = undefined

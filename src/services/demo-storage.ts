@@ -349,6 +349,9 @@ export function createDemoStateStorage() {
   let status: DemoPersistenceStatus = { persistent: true }
   // True when unreadable data could not be copied: the original must then stay untouched.
   let protectOriginal = false
+  // OLIMPO-103: the stored text as this tab last read or wrote it. Another tab's write shows up as
+  // a difference, before the late 'storage' event arrives.
+  let knownRaw: string | null | undefined
 
   // Copies the stored text aside before anything may replace it. False means it is not safe to write.
   // Keeps at most DEMO_MAX_BACKUPS copies: when storage is full, older copies make room for this one.
@@ -386,6 +389,7 @@ export function createDemoStateStorage() {
     load(): LoadResult {
       try {
         const raw = window.localStorage.getItem(DEMO_STORAGE_KEY)
+        knownRaw = raw
         if (raw === null) { status = { persistent: true }; return { status } }
         let parsed: unknown
         try { parsed = JSON.parse(raw) }
@@ -427,7 +431,9 @@ export function createDemoStateStorage() {
         return { ...status }
       }
       try {
-        window.localStorage.setItem(DEMO_STORAGE_KEY, JSON.stringify(state))
+        const raw = JSON.stringify(state)
+        window.localStorage.setItem(DEMO_STORAGE_KEY, raw)
+        knownRaw = raw
         status = options.keepNotice && status.persistent && status.message ? { persistent: true, message: status.message } : { persistent: true }
       } catch {
         status = { persistent: false, message: localOnlyMessage }
@@ -439,12 +445,23 @@ export function createDemoStateStorage() {
         // An explicit reset erases everything OLIMPO stored, including safety copies.
         for (const key of backupKeys()) window.localStorage.removeItem(key)
         window.localStorage.removeItem(DEMO_STORAGE_KEY)
+        knownRaw = null
         protectOriginal = false
         status = { persistent: true }
       } catch {
         status = { persistent: false, message: localOnlyMessage }
       }
       return { ...status }
+    },
+    // What another tab stored since this tab last read or wrote, or undefined when nothing changed.
+    // A tab that keeps the original untouched, or cannot read storage, sees no change.
+    takeExternalChange(): { raw: string | null } | undefined {
+      if (protectOriginal || knownRaw === undefined) return undefined
+      let raw: string | null
+      try { raw = window.localStorage.getItem(DEMO_STORAGE_KEY) } catch { return undefined }
+      if (raw === knownRaw) return undefined
+      knownRaw = raw
+      return { raw }
     },
     getStatus(): DemoPersistenceStatus { return { ...status } },
     // Most recent safety copy, as the original text.
