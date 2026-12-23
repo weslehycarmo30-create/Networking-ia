@@ -1,4 +1,5 @@
 import { Component, lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type CSSProperties, type ErrorInfo, type FormEvent, type ReactNode } from 'react'
+import { applySuggestionToDraft } from './draft-actions'
 import { guide } from '../data/territories'
 import { demoAvatars } from '../data/demo'
 import { findConnectionBetween } from '../domain/rules'
@@ -543,9 +544,8 @@ export default function App() {
   }
 
   function applyConversationSuggestion(suggestion: string, mode: 'replace' | 'append') {
-    const separator = draft && !/\s$/.test(draft) ? ' ' : ''
-    const nextDraft = mode === 'replace' ? suggestion : `${draft}${separator}${suggestion}`
-    if (nextDraft.length > 300) return false
+    const nextDraft = applySuggestionToDraft(services.messages, active.id, draft, suggestion, mode)
+    if (nextDraft === undefined) return false
     setDraft(nextDraft)
     window.requestAnimationFrame(() => messageInput.current?.focus({ preventScroll: true }))
     return true
