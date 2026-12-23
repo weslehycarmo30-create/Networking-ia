@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEve
 import { CanvasTexture, CylinderGeometry, InstancedMesh, MeshStandardMaterial, Object3D, SRGBColorSpace } from 'three'
 import type { Avatar, Profile, TerritoryRoom } from '../domain/models'
 import ProfilePicker from '../ui/ProfilePicker'
+import { watchContextLoss } from './context-loss'
 import { createFrameMonitor } from './frame-monitor'
 
 type City3DFailureReason = 'context-lost' | 'performance'
@@ -178,8 +179,10 @@ function Scene({ rooms, activeId, onSelect, onFailure, onSettled }: { rooms: Ter
     const originalCursor = document.body.style.cursor
     return () => { document.body.style.cursor = originalCursor }
   }, [])
-  useFrame((_, delta) => {
-    const verdict = frameMonitor.current.tick(delta, document.visibilityState === 'hidden')
+  useFrame((state, delta) => {
+    // Frames drawn without a WebGL context, or in a hidden tab, say nothing about the device.
+    const paused = document.visibilityState === 'hidden' || state.gl.getContext().isContextLost()
+    const verdict = frameMonitor.current.tick(delta, paused)
     if (verdict === 'slow') onFailure('performance')
     else if (verdict === 'healthy') onSettled()
   })
@@ -216,8 +219,14 @@ export default function City3D(props: { rooms: TerritoryRoom[]; profiles: Profil
     event.preventDefault()
   }
 
-  return <div className="scene-with-profiles"><Canvas frameloop={monitoring ? 'always' : 'demand'} camera={{ position: [8, 9, 10], fov: 42 }} dpr={[1, 1.15]} onCreated={({ gl }) => {
-    gl.domElement.addEventListener('webglcontextlost', (event) => { event.preventDefault(); props.onFailure('context-lost') }, { once: true })
+  const contextWatcher = useRef<ReturnType<typeof watchContextLoss> | undefined>(undefined)
+  const onFailureRef = useRef(props.onFailure)
+  onFailureRef.current = props.onFailure
+  useEffect(() => () => contextWatcher.current?.dispose(), [])
+
+  return <div className="scene-with-profiles"><Canvas frameloop={monitoring ? 'always' : 'demand'} camera={{ position: [8, 9, 10], fov: 42 }} dpr={[1, 1.15]} onCreated={({ gl, invalidate }) => {
+    contextWatcher.current?.dispose()
+    contextWatcher.current = watchContextLoss(gl.domElement, { onGiveUp: () => onFailureRef.current('context-lost'), onRestored: () => invalidate() })
   }} gl={{ antialias: false, powerPreference: 'low-power' }}>
     <CameraOrbit azimuth={azimuth} elevation={elevation} />
     <Scene rooms={props.rooms} activeId={props.activeId} onSelect={props.onSelect} onFailure={props.onFailure} onSettled={() => setMonitoring(false)} />
