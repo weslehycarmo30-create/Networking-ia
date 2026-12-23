@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEve
 import { CanvasTexture, CylinderGeometry, InstancedMesh, MeshStandardMaterial, Object3D, SRGBColorSpace } from 'three'
 import type { Avatar, Profile, TerritoryRoom } from '../domain/models'
 import ProfilePicker from '../ui/ProfilePicker'
+import { createFrameMonitor } from './frame-monitor'
 
 type City3DFailureReason = 'context-lost' | 'performance'
 
@@ -172,24 +173,15 @@ function RadialPath({ room }: { room: TerritoryRoom }) {
 }
 
 function Scene({ rooms, activeId, onSelect, onFailure, onSettled }: { rooms: TerritoryRoom[]; activeId: string; onSelect: (item: TerritoryRoom) => void; onFailure: (reason: City3DFailureReason) => void; onSettled: () => void }) {
-  const performanceWindow = useRef({ elapsed: 0, frames: 0, slowWindows: 0, healthyWindows: 0, failed: false, settled: false })
+  const frameMonitor = useRef(createFrameMonitor())
   useEffect(() => {
     const originalCursor = document.body.style.cursor
     return () => { document.body.style.cursor = originalCursor }
   }, [])
   useFrame((_, delta) => {
-    const monitor = performanceWindow.current
-    if (monitor.failed || monitor.settled) return
-    monitor.elapsed += delta
-    monitor.frames += 1
-    if (monitor.elapsed < 1.5) return
-    const fps = monitor.frames / monitor.elapsed
-    monitor.slowWindows = fps < 20 ? monitor.slowWindows + 1 : 0
-    monitor.healthyWindows = fps >= 20 ? monitor.healthyWindows + 1 : 0
-    monitor.elapsed = 0
-    monitor.frames = 0
-    if (monitor.slowWindows >= 2) { monitor.failed = true; onFailure('performance') }
-    else if (monitor.healthyWindows >= 2) { monitor.settled = true; onSettled() }
+    const verdict = frameMonitor.current.tick(delta, document.visibilityState === 'hidden')
+    if (verdict === 'slow') onFailure('performance')
+    else if (verdict === 'healthy') onSettled()
   })
   return <>
     <color attach="background" args={['#111b22']} /><fog attach="fog" args={['#111b22', 14, 27]} />
