@@ -1,0 +1,62 @@
+name: Android (AAB sem assinatura)
+
+# OLIMPO-104: builds the Android App Bundle so the native project is checked on every change to it.
+# The bundle is NOT signed and uses no secrets: it cannot be uploaded to the Play Store as is.
+# Signing (Play App Signing + upload key) is a manual step for the owner; see docs/PLAY-STORE.md.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'android/**'
+      - 'capacitor.config.json'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'vite.config.ts'
+      - '.github/workflows/android.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  aab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      # Web files for the app, built with base '/' (vite --mode android), copied into android/.
+      - run: npm run android:sync
+      # The runner already ships a JDK and the Android SDK: no extra setup action is needed.
+      - name: Use the runner's JDK 21
+        run: echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+      - name: Install the Android platform the project compiles against
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          COMPILE_SDK=$(sed -n 's/.*compileSdkVersion *= *\([0-9]*\).*/\1/p' android/variables.gradle)
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+          "$SDKMANAGER" --install "platforms;android-$COMPILE_SDK" > /dev/null
+      - name: Build the release bundle (unsigned)
+        working-directory: android
+        run: bash ./gradlew --no-daemon bundleRelease
+      - name: Check the bundle
+        run: |
+          AAB=android/app/build/outputs/bundle/release/app-release.aab
+          test -f "$AAB"
+          ls -l "$AAB"
+          unzip -l "$AAB" | grep -q 'base/manifest/AndroidManifest.xml'
+          if unzip -l "$AAB" | grep -E 'META-INF/.*\.(RSA|DSA|EC)$'; then echo "Unexpected signature in the bundle"; exit 1; fi
+      - uses: actions/upload-artifact@v7
+        with:
+          name: olimpo-android-unsigned-aab
+          path: android/app/build/outputs/bundle/release/app-release.aab
+          retention-days: 14
+          if-no-files-found: error
