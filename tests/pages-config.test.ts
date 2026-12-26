@@ -13,7 +13,7 @@ const meta = (attribute: 'name' | 'property', key: string) =>
 describe('configuração do GitHub Pages', () => {
   it('o build usa o mesmo caminho base do endereço publicado', () => {
     const config = read('vite.config.ts').toString('utf8')
-    assert.match(config, /command === 'build' \? '\/Networking-ia\/' : '\/'/)
+    assert.match(config, /command === 'build' && mode !== 'android' \? '\/Networking-ia\/' : '\/'/)
     assert.equal(new URL(siteUrl).pathname, '/Networking-ia/')
   })
 

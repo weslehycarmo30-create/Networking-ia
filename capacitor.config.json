@@ -1,0 +1,10 @@
+{
+  "appId": "io.github.weslehycarmo30.olimpo",
+  "appName": "OLIMPO",
+  "webDir": "dist",
+  "android": {
+    "allowMixedContent": false,
+    "captureInput": false,
+    "webContentsDebuggingEnabled": false
+  }
+}

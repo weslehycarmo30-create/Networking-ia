@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- OLIMPO brand mark (public/favicon.svg): bronze ring and the letter O, drawn as shapes so no font is needed. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:pathData="M54,30 a24,24 0 1,1 0,48 a24,24 0 1,1 0,-48" android:strokeColor="#C1935E" android:strokeWidth="3.4" android:fillColor="#00000000" />
+    <path android:pathData="M54,42.5 a9.5,12.5 0 1,1 0,25 a9.5,12.5 0 1,1 0,-25" android:strokeColor="#E2B77E" android:strokeWidth="4.6" android:fillColor="#00000000" />
+</vector>
