@@ -38,15 +38,28 @@ jobs:
       # The runner already ships a JDK and the Android SDK: no extra setup action is needed.
       - name: Use the runner's JDK 21
         run: echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
-      - name: Install the Android platform the project compiles against
+      # The Android Gradle Plugin downloads the platform for compileSdk by itself once the licenses
+      # are accepted, under the package name it expects (the name changed across Android releases).
+      - name: Accept Android SDK licenses
         run: |
           SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
-          COMPILE_SDK=$(sed -n 's/.*compileSdkVersion *= *\([0-9]*\).*/\1/p' android/variables.gradle)
           yes | "$SDKMANAGER" --licenses > /dev/null || true
-          "$SDKMANAGER" --install "platforms;android-$COMPILE_SDK" > /dev/null
+          # For the record: platforms the runner can install for the compileSdk in android/variables.gradle.
+          COMPILE_SDK=$(sed -n 's/.*compileSdkVersion *= *\([0-9]*\).*/\1/p' android/variables.gradle)
+          AVAILABLE=$("$SDKMANAGER" --list 2>/dev/null | grep -o "platforms;android-$COMPILE_SDK[^ |]*" | sort -u | tr '\n' ' ')
+          echo "::notice title=Android platforms for compileSdk $COMPILE_SDK::${AVAILABLE:-none listed}"
       - name: Build the release bundle (unsigned)
         working-directory: android
-        run: bash ./gradlew --no-daemon bundleRelease
+        run: |
+          set -o pipefail
+          bash ./gradlew --no-daemon bundleRelease 2>&1 | tee ../gradle-build.log
+      - name: Show build errors as annotations
+        if: failure()
+        run: |
+          [ -f gradle-build.log ] || exit 0
+          grep -E "error:|What went wrong|FAILURE|> |Failed to find|not found|license" gradle-build.log | head -20 | while IFS= read -r line; do
+            echo "::error title=Gradle::${line//%/%25}"
+          done
       - name: Check the bundle
         run: |
           AAB=android/app/build/outputs/bundle/release/app-release.aab
