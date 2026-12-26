@@ -1,15 +1,15 @@
-import { messageReactionEmojis, type Avatar, type Connection, type CommunityEvent, type DemoNotification, type DemoReport, type EventRegistration, type Message, type MessageReaction, type MessageReactionEmoji, type NotificationPreferences, type ReportReason, type SavedMessageReference } from '../domain/models'
+import { messageReactionEmojis, type Avatar, type Connection, type CommunityEvent, type DemoNotification, type DemoReport, type EventRegistration, type FeedbackEntry, type FeedbackKind, type Message, type MessageReaction, type MessageReactionEmoji, type NotificationPreferences, type ReportReason, type RulesAcceptance, type SavedMessageReference } from '../domain/models'
 import { defaultNotificationPreferences, notificationPreferenceEnabled } from '../domain/rules'
 import { demoAvatars, demoCommunityProfiles, demoProfile, demoTerritories } from '../data/demo'
 import { demoEvents } from '../data/events'
 
 export const DEMO_STORAGE_KEY = 'olimpo:demo-state'
-export const DEMO_STATE_VERSION = 10 as const
+export const DEMO_STATE_VERSION = 11 as const
 export const DEMO_EXPORT_FORMAT = 'olimpo-demo-data'
 export const DEMO_EXPORT_FORMAT_VERSION = 1 as const
 export const MAX_DEMO_IMPORT_BYTES = 5 * 1024 * 1024
 // Stored-state limits. The adapter refuses to go past them, so a saved state never becomes unreadable.
-export const DEMO_LIMITS = { messagesPerRoom: 500, connections: 200, reports: 4000, notifications: 500, savedMessages: 2500 } as const
+export const DEMO_LIMITS = { messagesPerRoom: 500, connections: 200, reports: 4000, notifications: 500, savedMessages: 2500, feedback: 200, feedbackText: 1000 } as const
 // Prefix of the safety copies kept before stored data that cannot be read as-is is replaced.
 export const DEMO_BACKUP_PREFIX = `${DEMO_STORAGE_KEY}:backup:`
 // Only the newest copies are kept, so they cannot fill the browser storage over time.
@@ -26,6 +26,10 @@ export type PersistedDemoState = {
   eventRegistrations: EventRegistration[]
   notifications: DemoNotification[]
   notificationPreferences: NotificationPreferences
+  // OLIMPO-105 (version 11)
+  blockedProfileIds: string[]
+  rulesAcceptance?: RulesAcceptance
+  feedback: FeedbackEntry[]
 }
 
 export type DemoExportDocument = {
@@ -71,6 +75,7 @@ const roomIds = demoTerritories.map((room) => room.id)
 const knownEvents = new Map(demoEvents.map((event) => [event.id, event]))
 const allowedStatuses = new Set<Connection['status']>(['pending', 'accepted', 'declined', 'cancelled'])
 const allowedReportReasons = new Set<ReportReason>(['spam', 'harassment', 'inappropriate', 'scam', 'other'])
+const feedbackKinds = new Set<FeedbackKind>(['suggestion', 'problem', 'safety'])
 const removedMessageText = 'Esta mensagem foi removida pelo autor.'
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -194,7 +199,7 @@ function validateNotificationPreferences(value: unknown): NotificationPreference
 export function validatePersistedDemoState(value: unknown): PersistedDemoState | undefined {
   if (!isRecord(value)) return undefined
   const version = value.version
-  if (version !== 1 && version !== 2 && version !== 3 && version !== 4 && version !== 5 && version !== 6 && version !== 7 && version !== 8 && version !== 9 && version !== DEMO_STATE_VERSION) return undefined
+  if (version !== 1 && version !== 2 && version !== 3 && version !== 4 && version !== 5 && version !== 6 && version !== 7 && version !== 8 && version !== 9 && version !== 10 && version !== DEMO_STATE_VERSION) return undefined
   if (typeof value.avatarId !== 'string' || !knownAvatars.has(value.avatarId) || !isRecord(value.messages) || !Array.isArray(value.connections)) return undefined
   const storedRoomIds = Object.keys(value.messages)
   if (storedRoomIds.length !== roomIds.length || roomIds.some((roomId) => !Object.hasOwn(value.messages as object, roomId))) return undefined
@@ -275,7 +280,28 @@ export function validatePersistedDemoState(value: unknown): PersistedDemoState |
     savedKeys.add(key)
     savedMessages.push({ messageId: reference.messageId, roomId: reference.roomId })
   }
-  return { version: DEMO_STATE_VERSION, avatarId: value.avatarId, messages, draftsByRoom, savedMessages, connections: validConnections, reports: validReports, eventRegistrations, notifications, notificationPreferences }
+  // Version 11: blocked people, accepted rules and feedback. Bad entries are dropped, not fatal.
+  const blockedProfileIds: string[] = []
+  if (version >= 11 && Array.isArray(value.blockedProfileIds)) {
+    for (const id of value.blockedProfileIds) {
+      if (typeof id === 'string' && id !== demoProfile.id && knownProfileById.has(id) && !blockedProfileIds.includes(id)) blockedProfileIds.push(id)
+    }
+  }
+  const rawAcceptance = version >= 11 && isRecord(value.rulesAcceptance) ? value.rulesAcceptance : undefined
+  const rulesAcceptance: RulesAcceptance | undefined = rawAcceptance && Number.isInteger(rawAcceptance.version) && (rawAcceptance.version as number) >= 1 && isValidDate(rawAcceptance.acceptedAt)
+    ? { version: rawAcceptance.version as number, acceptedAt: rawAcceptance.acceptedAt }
+    : undefined
+  const feedback: FeedbackEntry[] = []
+  const feedbackIds = new Set<string>()
+  const rawFeedback = version >= 11 && Array.isArray(value.feedback) ? value.feedback.slice(-DEMO_LIMITS.feedback) : []
+  for (const entry of rawFeedback) {
+    if (!isRecord(entry) || !isShortString(entry.id, 120) || feedbackIds.has(entry.id) || !isValidDate(entry.createdAt)) continue
+    if (typeof entry.kind !== 'string' || !feedbackKinds.has(entry.kind as FeedbackKind)) continue
+    if (typeof entry.text !== 'string' || entry.text.trim().length === 0 || entry.text.length > DEMO_LIMITS.feedbackText) continue
+    feedbackIds.add(entry.id)
+    feedback.push({ id: entry.id, kind: entry.kind as FeedbackKind, text: entry.text, createdAt: entry.createdAt })
+  }
+  return { version: DEMO_STATE_VERSION, avatarId: value.avatarId, messages, draftsByRoom, savedMessages, connections: validConnections, reports: validReports, eventRegistrations, notifications, notificationPreferences, blockedProfileIds, ...(rulesAcceptance ? { rulesAcceptance } : {}), feedback }
 }
 
 export function createDemoExportDocument(value: unknown): DemoExportDocument {
@@ -290,7 +316,7 @@ export function validateDemoImportDocument(value: unknown): ValidatedDemoImport 
   }
   if (!isRecord(value.state) || typeof value.state.version !== 'number') throw new Error('O arquivo não contém um estado demonstrativo válido.')
   const sourceSchemaVersion = value.state.version
-  if (![1, 2, 3, 4, 5, 6, 7, 8, 9, 10].includes(sourceSchemaVersion)) throw new Error('A versão dos dados deste arquivo não é compatível com esta demonstração.')
+  if (![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].includes(sourceSchemaVersion)) throw new Error('A versão dos dados deste arquivo não é compatível com esta demonstração.')
   if (sourceSchemaVersion >= 7 && Array.isArray(value.state.savedMessages) && value.state.savedMessages.length > 2500) throw new Error('A lista de mensagens salvas do arquivo excede o limite de 2.500 itens.')
   const state = validatePersistedDemoState(value.state)
   if (!state) throw new Error('Os dados do arquivo são inválidos ou incompatíveis; nenhum dado atual foi alterado.')
@@ -416,7 +442,10 @@ export function createDemoStateStorage() {
           || JSON.stringify(parsed.reports) !== JSON.stringify(state.reports)
           || JSON.stringify(parsed.eventRegistrations) !== JSON.stringify(state.eventRegistrations)
           || JSON.stringify(parsed.notifications) !== JSON.stringify(state.notifications)
-          || JSON.stringify(parsed.notificationPreferences) !== JSON.stringify(state.notificationPreferences))) status = this.save(state)
+          || JSON.stringify(parsed.notificationPreferences) !== JSON.stringify(state.notificationPreferences)
+          || JSON.stringify(parsed.blockedProfileIds) !== JSON.stringify(state.blockedProfileIds)
+          || JSON.stringify(parsed.rulesAcceptance) !== JSON.stringify(state.rulesAcceptance)
+          || JSON.stringify(parsed.feedback) !== JSON.stringify(state.feedback))) status = this.save(state)
         return { state, status }
       } catch {
         status = { persistent: false, message: localOnlyMessage }

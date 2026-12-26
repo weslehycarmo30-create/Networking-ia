@@ -1,4 +1,4 @@
-import type { Avatar, CommunityEvent, Connection, DemoNotification, DemoReport, EventRegistration, GamificationProgress, Message, MessageReactionEmoji, NotificationPreferences, Presence, Profile, ReportReason, ReportTargetType, SavedMessageReference, TerritoryId, TerritoryRoom } from '../domain/models'
+import type { Avatar, CommunityEvent, Connection, DemoNotification, DemoReport, EventRegistration, FeedbackEntry, FeedbackKind, GamificationProgress, Message, MessageReactionEmoji, NotificationPreferences, Presence, Profile, ReportReason, ReportTargetType, SavedMessageReference, TerritoryId, TerritoryRoom } from '../domain/models'
 import type { DemoExportDocument, DemoPersistenceStatus } from './demo-storage'
 
 export interface RoomService {
@@ -66,6 +66,18 @@ export interface NotificationService {
   markAllAsRead(): number
 }
 
+// OLIMPO-105: blocking, rules of use and in-app feedback. Everything stays on this device.
+export interface SafetyService {
+  listBlocked(): Profile['id'][]
+  isBlocked(profileId: Profile['id']): boolean
+  block(profileId: Profile['id']): void
+  unblock(profileId: Profile['id']): void
+  hasAcceptedRules(): boolean
+  acceptRules(): void
+  listFeedback(): FeedbackEntry[]
+  sendFeedback(kind: FeedbackKind, text: string): FeedbackEntry
+}
+
 export interface DemoStateService {
   getStatus(): DemoPersistenceStatus
   getBackup(): string | null
@@ -85,5 +97,6 @@ export type OlimpoServices = {
   gamification: GamificationService
   events: CommunityEventService
   notifications: NotificationService
+  safety: SafetyService
   demoState: DemoStateService
 }

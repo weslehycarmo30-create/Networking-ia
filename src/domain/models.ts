@@ -129,3 +129,18 @@ export type NotificationPreferences = {
   connectionInvites: boolean
   eventActivity: boolean
 }
+
+// OLIMPO-105: safety features the Play Store requires for apps where people talk to each other.
+export type FeedbackKind = 'suggestion' | 'problem' | 'safety'
+
+export type FeedbackEntry = {
+  id: string
+  kind: FeedbackKind
+  text: string
+  createdAt: string
+}
+
+export type RulesAcceptance = {
+  version: number
+  acceptedAt: string
+}
