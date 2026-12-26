@@ -24,11 +24,12 @@ O Capacitor empacota o site dentro do app, então ele abre sem internet e guarda
 
 ### Só o proprietário pode fazer
 
-1. **Conta de desenvolvedor Google Play:** criar e verificar a identidade.
-2. **Teste fechado:** contas pessoais criadas depois de 13/11/2023 precisam de um teste fechado com **pelo menos 12 testadores, inscritos sem parar por 14 dias**, antes de pedir acesso à produção. Quem sai e volta reinicia a contagem. ([fonte](https://support.google.com/googleplay/android-developer/answer/14151465))
-3. **Assinatura:** ativar o Play App Signing e criar a chave de envio (upload key). A chave fica com o proprietário, nunca no repositório. Depois, um segredo do GitHub pode assinar o AAB no workflow.
-4. **ID definitivo do app:** decidir antes do primeiro envio.
-5. **Decisões D-01, D-02 e D-05:** veja a seção no fim deste documento.
+1. **Contato oficial:** preencher `docs/legal/CONTATO.md` (responsável, e-mail e contato de segurança infantil) e revisar os rascunhos de política de privacidade e de segurança infantil, de preferência com apoio jurídico.
+2. **Conta de desenvolvedor Google Play:** criar e verificar a identidade.
+3. **Teste fechado:** contas pessoais criadas depois de 13/11/2023 precisam de um teste fechado com **pelo menos 12 testadores, inscritos sem parar por 14 dias**, antes de pedir acesso à produção. Quem sai e volta reinicia a contagem. ([fonte](https://support.google.com/googleplay/android-developer/answer/14151465))
+4. **Assinatura:** ativar o Play App Signing e criar a chave de envio (upload key). A chave fica com o proprietário, nunca no repositório. Depois, um segredo do GitHub pode assinar o AAB no workflow.
+5. **ID definitivo do app:** decidir antes do primeiro envio.
+6. **Decisões D-01, D-02 e D-05:** veja a seção no fim deste documento.
 
 ### Exigências da Play para apps com conversa entre pessoas
 
@@ -67,14 +68,17 @@ O Capacitor empacota o site dentro do app, então ele abre sem internet e guarda
 
 | Exigência | Hoje |
 |---|---|
-| Termos aceitos antes de publicar | Não existe |
-| Denúncia de conteúdo e de pessoas | Existe na demonstração, mas não chega a ninguém |
-| Bloqueio de pessoas | Não existe |
+| Termos aceitos antes de publicar | **Existe:** regras de uso aceitas antes da primeira conversa (rascunho do texto em `src/data/community-rules.ts`) |
+| Denúncia de conteúdo e de pessoas | Existe (Sinalizar e Feedback e denúncia), mas fica só no aparelho e ninguém recebe; o app diz isso |
+| Bloqueio de pessoas | **Existe:** bloquear pelo perfil ou pela mensagem; quem está bloqueado some das conversas, das listas e da busca; desfazer em Meu perfil › Pessoas bloqueadas. Fica só no aparelho |
 | Moderação com resposta | Não existe (depende da D-04) |
-| Página CSAE e contato responsável | Não existe |
+| Página CSAE e contato responsável | Rascunho em `docs/legal/SEGURANCA-INFANTIL.md`; contato a definir em `docs/legal/CONTATO.md` |
 | Exclusão de conta | Não se aplica enquanto não houver contas |
-| Política de privacidade | Não existe |
+| Política de privacidade | Rascunho em `docs/legal/POLITICA-DE-PRIVACIDADE.md`, ainda não publicado |
+| Canal de feedback no app | **Existe:** Meu perfil › Feedback e denúncia, guardado só no aparelho |
 | Pessoas reais conversando | Não: as pessoas e conversas são fictícias |
+
+**O que ainda falta para essas funções valerem de verdade:** servidor que receba denúncias e feedback, moderadores que respondam (D-04), bloqueio guardado na conta e não só no aparelho (D-05), contato oficial preenchido e as duas páginas publicadas num endereço público.
 
 **Conclusão:** o app pode entrar num **teste fechado como demonstração**, deixando claro na ficha que o conteúdo é fictício. Uma versão com pessoas reais conversando só deve ir para produção com servidor, contas, termos, denúncia que chegue a moderadores, bloqueio e página CSAE.
 

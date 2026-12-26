@@ -1,8 +1,9 @@
 import { cancelConnection, createConnection, createDemoReport, createEventRegistration, createMessage, defaultNotificationPreferences, editMessageText, findConnectionBetween, hasEventStarted, hasPendingConnection, markNotificationRead, markNotificationsRead, notificationPreferenceEnabled, respondToConnection } from '../domain/rules'
-import { messageReactionEmojis, type Avatar, type Connection, type DemoNotification, type DemoReport, type EventRegistration, type Message, type NotificationPreferences, type Presence, type Profile, type SavedMessageReference, type TerritoryId } from '../domain/models'
+import { messageReactionEmojis, type Avatar, type Connection, type DemoNotification, type DemoReport, type EventRegistration, type FeedbackEntry, type Message, type NotificationPreferences, type Presence, type Profile, type RulesAcceptance, type SavedMessageReference, type TerritoryId } from '../domain/models'
 import { demoAvatars, demoCommunityProfiles, demoProfile, demoTerritories, messageSeeds, presenceSeeds } from '../data/demo'
 import { buildDemoEvents } from '../data/events'
 import { createDemoId } from '../domain/ids'
+import { COMMUNITY_RULES_VERSION } from '../data/community-rules'
 import type { OlimpoServices } from './contracts'
 import { createDemoExportDocument, createDemoStateStorage, DEMO_LIMITS, DEMO_STATE_VERSION, validateDemoImportDocument, validatePersistedDemoState, type DemoPersistenceStatus, type PersistedDemoState } from './demo-storage'
 
@@ -20,6 +21,11 @@ export function createDemoServices({ now = () => new Date() }: { now?: () => Dat
   let eventRegistrations: EventRegistration[] = loaded.state?.eventRegistrations.map((registration) => ({ ...registration })) ?? []
   let notificationPreferences: NotificationPreferences = { ...loaded.state?.notificationPreferences ?? defaultNotificationPreferences }
   let notifications: DemoNotification[] = loaded.state?.notifications.map((notification) => ({ ...notification })) ?? createInitialNotifications(connections, notificationPreferences)
+  // OLIMPO-105: blocked people, accepted rules and feedback, kept on this device only.
+  let blockedProfileIds: string[] = [...loaded.state?.blockedProfileIds ?? []]
+  let rulesAcceptance: RulesAcceptance | undefined = loaded.state?.rulesAcceptance ? { ...loaded.state.rulesAcceptance } : undefined
+  let feedback: FeedbackEntry[] = loaded.state?.feedback.map((entry) => ({ ...entry })) ?? []
+  const isBlocked = (profileId: string) => blockedProfileIds.includes(profileId)
   let currentRoomId: string | undefined
   const findProfile = (profileId: string): Profile | undefined => profileId === currentProfile.id
     ? currentProfile
@@ -40,7 +46,7 @@ export function createDemoServices({ now = () => new Date() }: { now?: () => Dat
   let savedMessages: SavedMessageReference[] = loaded.state?.savedMessages.map((reference) => ({ ...reference })) ?? []
 
   function currentState() {
-    return { version: DEMO_STATE_VERSION, avatarId: currentProfile.avatar.id, messages, draftsByRoom, savedMessages, connections, reports, eventRegistrations, notifications, notificationPreferences }
+    return { version: DEMO_STATE_VERSION, avatarId: currentProfile.avatar.id, messages, draftsByRoom, savedMessages, connections, reports, eventRegistrations, notifications, notificationPreferences, blockedProfileIds, ...(rulesAcceptance ? { rulesAcceptance } : {}), feedback }
   }
 
   function saveState(): DemoPersistenceStatus {
@@ -72,6 +78,9 @@ export function createDemoServices({ now = () => new Date() }: { now?: () => Dat
     eventRegistrations = structuredClone(state.eventRegistrations)
     notifications = structuredClone(state.notifications)
     notificationPreferences = structuredClone(state.notificationPreferences)
+    blockedProfileIds = [...state.blockedProfileIds]
+    rulesAcceptance = state.rulesAcceptance ? { ...state.rulesAcceptance } : undefined
+    feedback = structuredClone(state.feedback)
   }
 
   // Puts the in-memory state back to a first visit. Does not write to storage.
@@ -84,6 +93,9 @@ export function createDemoServices({ now = () => new Date() }: { now?: () => Dat
     reports = []
     eventRegistrations = []
     notificationPreferences = { ...defaultNotificationPreferences }
+    blockedProfileIds = []
+    rulesAcceptance = undefined
+    feedback = []
     // Same as a first visit: the seeded pending invite also gets its notice.
     notifications = createInitialNotifications(connections, notificationPreferences)
   }
@@ -118,7 +130,7 @@ export function createDemoServices({ now = () => new Date() }: { now?: () => Dat
         if (!rooms.some((room) => room.id === roomId)) return []
         const seeded = (presenceSeeds[roomId] ?? []).flatMap((person) => {
           const profile = demoCommunityProfiles.find((candidate) => candidate.id === person.profileId)
-          return profile ? [{ ...person, roomId, displayName: profile.displayName, avatar: structuredClone(profile.avatar) }] : []
+          return profile && !isBlocked(profile.id) ? [{ ...person, roomId, displayName: profile.displayName, avatar: structuredClone(profile.avatar) }] : []
         })
         const current: Presence[] = currentRoomId === roomId ? [{
           id: `presence-${currentProfile.id}-${roomId}`,
@@ -148,7 +160,7 @@ export function createDemoServices({ now = () => new Date() }: { now?: () => Dat
       clearCurrentPresence: () => { currentRoomId = undefined },
     },
     messages: {
-      listByRoom: (roomId) => (messages[roomId] ?? []).map((message) => ({ ...message, avatar: structuredClone(message.avatar), reactions: message.reactions.map((reaction) => ({ ...reaction })) })),
+      listByRoom: (roomId) => (messages[roomId] ?? []).filter((message) => !isBlocked(message.authorId)).map((message) => ({ ...message, avatar: structuredClone(message.avatar), reactions: message.reactions.map((reaction) => ({ ...reaction })) })),
       getDraft: (roomId) => draftsByRoom[roomId] ?? '',
       setDraft: (roomId, text) => {
         adoptExternalChange()
@@ -383,6 +395,42 @@ export function createDemoServices({ now = () => new Date() }: { now?: () => Dat
         notifications = markNotificationsRead(notifications, new Date().toISOString())
         saveState()
         return unread
+      },
+    },
+    safety: {
+      listBlocked: () => [...blockedProfileIds],
+      isBlocked: (profileId) => isBlocked(profileId),
+      block: (profileId) => {
+        adoptExternalChange()
+        if (profileId === currentProfile.id || !demoCommunityProfiles.some((candidate) => candidate.id === profileId)) throw new Error('Este perfil não pode ser bloqueado.')
+        if (isBlocked(profileId)) return
+        blockedProfileIds = [...blockedProfileIds, profileId]
+        saveState()
+      },
+      unblock: (profileId) => {
+        adoptExternalChange()
+        if (!isBlocked(profileId)) return
+        blockedProfileIds = blockedProfileIds.filter((id) => id !== profileId)
+        saveState()
+      },
+      hasAcceptedRules: () => (rulesAcceptance?.version ?? 0) >= COMMUNITY_RULES_VERSION,
+      acceptRules: () => {
+        adoptExternalChange()
+        rulesAcceptance = { version: COMMUNITY_RULES_VERSION, acceptedAt: new Date().toISOString() }
+        saveState()
+      },
+      listFeedback: () => feedback.map((entry) => ({ ...entry })),
+      sendFeedback: (kind, text) => {
+        adoptExternalChange()
+        const trimmed = typeof text === 'string' ? text.trim() : ''
+        if (!['suggestion', 'problem', 'safety'].includes(kind)) throw new Error('Escolha o tipo de mensagem.')
+        if (!trimmed) throw new Error('Escreva o que você quer contar.')
+        if (trimmed.length > DEMO_LIMITS.feedbackText) throw new Error(`O texto deve ter até ${DEMO_LIMITS.feedbackText} caracteres.`)
+        if (feedback.length >= DEMO_LIMITS.feedback) throw new Error('A demonstração chegou ao limite de mensagens de feedback.')
+        const entry: FeedbackEntry = { id: createDemoId('demo-feedback'), kind, text: trimmed, createdAt: new Date().toISOString() }
+        feedback.push(entry)
+        saveState()
+        return { ...entry }
       },
     },
     demoState: {
