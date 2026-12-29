@@ -17,7 +17,10 @@ const apk = process.argv[2]
 const OUT = process.argv[3] ?? 'android-emulator'
 const APP = JSON.parse(readFileSync('capacitor.config.json', 'utf8')).appId
 const ACTIVITY = `${APP}/io.github.weslehycarmo30.olimpo.MainActivity`
-const MESSAGE = 'Teste no emulador'
+// What is typed. The keyboard's autocorrect may change a word ("Teste" became "Mestre"): the check
+// goes on with whatever the field received, and the later steps look for that same text.
+const TYPED = 'Teste no emulador'
+let message = ''
 const BACK = 4, HOME = 3, ENTER = 66
 // Device locale → language the app must show (src/i18n/index.ts falls back to pt-BR).
 const LANGUAGES = [
@@ -145,14 +148,21 @@ async function enterRoom() {
 }
 
 const results = []
-async function step(name, run) {
+/** Runs one check. `needs` names an earlier check this one depends on; when that one failed, this is skipped. */
+async function step(name, run, needs) {
+  if (needs && !needs.passed) {
+    results.push(`- ⏭️ ${name}: pulado, porque falhou "${needs.name}"`); console.log(`PULADO ${name}`)
+    return { name, passed: false }
+  }
   try {
     await run()
     results.push(`- ✅ ${name}`); console.log(`OK    ${name}`)
+    return { name, passed: true }
   } catch (error) {
     results.push(`- ❌ ${name}: ${error.message.split('\n')[0]}`); console.error(`FALHA ${name}\n${error.message}`)
     try { writeFileSync(`${OUT}/falha-${results.length}.png`, screencap()) } catch { /* emulator gone */ }
     process.exitCode = 1
+    return { name, passed: false }
   }
 }
 
@@ -199,16 +209,22 @@ await step('navegação principal com o botão voltar do Android', async () => {
   await back(); assert.ok(!inFront(), 'na Praça, o voltar deveria devolver ao Android')
 })
 
-await step('envia uma mensagem; voltar com o teclado aberto não fecha o app', async () => {
+const sent = await step('envia uma mensagem; voltar com o teclado aberto não fecha o app', async () => {
   close(); await open()
   await toPlaza(); await enterRoom()
   await tap('#message')
   for (let i = 0; i < 20 && !keyboardShown(); i += 1) await delay(500)
   await delay(1000)
-  sh(`input text '${MESSAGE.replaceAll(' ', '%s')}'`); await delay(1000)
-  assert.equal((await see('#message')).value, MESSAGE, 'o texto digitado não chegou ao campo')
+  sh(`input text '${TYPED.replaceAll(' ', '%s')}'`); await delay(1500)
+  message = ((await see('#message')).value ?? '').trim()
+  assert.ok(message.length >= 4, `o texto digitado não chegou ao campo (ficou "${message}")`)
+  if (message !== TYPED) console.log(`O corretor do teclado trocou "${TYPED}" por "${message}"; o teste segue com o texto do campo.`)
   key(ENTER); await delay(1200)
-  await textShown(MESSAGE); await shot('07-mensagem-enviada')
+  assert.equal(((await see('#message')).value ?? '').trim(), '', 'a mensagem não foi enviada (o campo não esvaziou)')
+  // The text as the app saved it (src/services/demo-storage.ts), in case Enter committed one more correction.
+  message = await js(`(JSON.parse(localStorage.getItem('olimpo:demo-state') || '{}').messages?.athena ?? []).at(-1)?.text ?? ''`)
+  assert.ok(message.length >= 4, 'a mensagem enviada não foi guardada')
+  await textShown(message); await shot('07-mensagem-enviada')
   for (let i = 0; i < 3 && keyboardShown(); i += 1) await back()
   assert.ok(inFront(), 'o voltar fechou o app com o teclado aberto')
   await see('#message')
@@ -217,8 +233,8 @@ await step('envia uma mensagem; voltar com o teclado aberto não fecha o app', a
 await step('fechar e reabrir mantém a mensagem', async () => {
   await delay(1500); close(); await delay(1000); await open()
   await toPlaza(); await enterRoom()
-  await textShown(MESSAGE); await shot('08-reaberto')
-})
+  await textShown(message); await shot('08-reaberto')
+}, sent)
 
 await step('sem internet (modo avião) abre e mostra os dados', async () => {
   close(); sh('cmd connectivity airplane-mode enable'); await delay(2000)
@@ -226,8 +242,8 @@ await step('sem internet (modo avião) abre e mostra os dados', async () => {
   await open()
   await see(tr('Explorar a demonstração'), 60); await shot('09-sem-internet-abertura')
   await toPlaza(); await enterRoom()
-  await textShown(MESSAGE); await shot('10-sem-internet-sala')
-})
+  await textShown(message); await shot('10-sem-internet-sala')
+}, sent)
 sh('cmd connectivity airplane-mode disable')
 
 await step('nenhum travamento nem erro no registro do Android', async () => {

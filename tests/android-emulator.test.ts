@@ -88,7 +88,7 @@ test('the emulator workflow builds a debug APK with a throwaway key and tests on
   assert.doesNotMatch(workflow, /secrets\.|bundleRelease|upload-google-play|r0adkll/)
   const check = read('scripts/android-emulator-check.mjs')
   for (const device of ['en-US', 'es-MX', 'pt-BR']) assert.ok(check.includes(`'${device}'`), device)
-  for (const part of ['airplane-mode enable', 'force-stop', 'FATAL EXCEPTION', 'isSingleColor', 'keyevent']) assert.ok(check.includes(part), part)
+  for (const part of ['pulado', 'airplane-mode enable', 'force-stop', 'FATAL EXCEPTION', 'isSingleColor', 'keyevent']) assert.ok(check.includes(part), part)
 })
 
 test('the committed app config keeps WebView inspection off; only the CI test build turns it on', () => {
