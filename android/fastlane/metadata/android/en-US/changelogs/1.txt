@@ -1,0 +1,1 @@
+First demo version: plaza with six territories, fictional rooms, rules of use, blocking, and the app in Portuguese, English and Spanish.
