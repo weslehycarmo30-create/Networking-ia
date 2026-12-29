@@ -2,6 +2,7 @@ import { messageReactionEmojis, type Avatar, type Connection, type CommunityEven
 import { defaultNotificationPreferences, notificationPreferenceEnabled } from '../domain/rules'
 import { demoAvatars, demoCommunityProfiles, demoProfile, demoTerritories } from '../data/demo'
 import { demoEvents } from '../data/events'
+import { t } from '../i18n/index'
 
 export const DEMO_STORAGE_KEY = 'olimpo:demo-state'
 export const DEMO_STATE_VERSION = 11 as const
@@ -63,11 +64,11 @@ export type DemoPersistenceStatus = {
 
 type LoadResult = { state?: PersistedDemoState; status: DemoPersistenceStatus }
 
-const localOnlyMessage = 'O armazenamento local está indisponível; alterações ficam apenas nesta sessão.'
-const backupHint = 'Uma cópia dos dados anteriores foi guardada: baixe em Meu perfil → Transferir dados locais.'
-const invalidMessage = `Os dados locais da demonstração eram inválidos; os dados iniciais foram restaurados. ${backupHint}`
-const trimmedMessage = `Parte dos dados antigos passava dos limites da demonstração; os itens mais recentes foram mantidos. ${backupHint}`
-const protectedMessage = 'Os dados locais não puderam ser lidos nem copiados. Eles foram preservados sem alteração; o que você fizer agora dura apenas nesta sessão.'
+const localOnlyMessage = t('O armazenamento local está indisponível; alterações ficam apenas nesta sessão.')
+const backupHint = t('Uma cópia dos dados anteriores foi guardada: baixe em Meu perfil → Transferir dados locais.')
+const invalidMessage = t('Os dados locais da demonstração eram inválidos; os dados iniciais foram restaurados. {backupHint}', { backupHint: backupHint })
+const trimmedMessage = t('Parte dos dados antigos passava dos limites da demonstração; os itens mais recentes foram mantidos. {backupHint}', { backupHint: backupHint })
+const protectedMessage = t('Os dados locais não puderam ser lidos nem copiados. Eles foram preservados sem alteração; o que você fizer agora dura apenas nesta sessão.')
 const knownProfiles = [demoProfile, ...demoCommunityProfiles]
 const knownProfileById = new Map(knownProfiles.map((profile) => [profile.id, profile]))
 const knownAvatars = new Map(demoAvatars.map((avatar) => [avatar.id, avatar]))
@@ -306,22 +307,22 @@ export function validatePersistedDemoState(value: unknown): PersistedDemoState |
 
 export function createDemoExportDocument(value: unknown): DemoExportDocument {
   const state = validatePersistedDemoState(value)
-  if (!state) throw new Error('O estado atual da demonstração não passou na validação de exportação.')
+  if (!state) throw new Error(t('O estado atual da demonstração não passou na validação de exportação.'))
   return { format: DEMO_EXPORT_FORMAT, formatVersion: DEMO_EXPORT_FORMAT_VERSION, exportedAt: new Date().toISOString(), state }
 }
 
 export function validateDemoImportDocument(value: unknown): ValidatedDemoImport {
   if (!isRecord(value) || value.format !== DEMO_EXPORT_FORMAT || value.formatVersion !== DEMO_EXPORT_FORMAT_VERSION || !isValidDate(value.exportedAt)) {
-    throw new Error('O arquivo não está no formato de exportação OLIMPO reconhecido.')
+    throw new Error(t('O arquivo não está no formato de exportação OLIMPO reconhecido.'))
   }
-  if (!isRecord(value.state) || typeof value.state.version !== 'number') throw new Error('O arquivo não contém um estado demonstrativo válido.')
+  if (!isRecord(value.state) || typeof value.state.version !== 'number') throw new Error(t('O arquivo não contém um estado demonstrativo válido.'))
   const sourceSchemaVersion = value.state.version
-  if (![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].includes(sourceSchemaVersion)) throw new Error('A versão dos dados deste arquivo não é compatível com esta demonstração.')
-  if (sourceSchemaVersion >= 7 && Array.isArray(value.state.savedMessages) && value.state.savedMessages.length > 2500) throw new Error('A lista de mensagens salvas do arquivo excede o limite de 2.500 itens.')
+  if (![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].includes(sourceSchemaVersion)) throw new Error(t('A versão dos dados deste arquivo não é compatível com esta demonstração.'))
+  if (sourceSchemaVersion >= 7 && Array.isArray(value.state.savedMessages) && value.state.savedMessages.length > 2500) throw new Error(t('A lista de mensagens salvas do arquivo excede o limite de 2.500 itens.'))
   const state = validatePersistedDemoState(value.state)
-  if (!state) throw new Error('Os dados do arquivo são inválidos ou incompatíveis; nenhum dado atual foi alterado.')
+  if (!state) throw new Error(t('Os dados do arquivo são inválidos ou incompatíveis; nenhum dado atual foi alterado.'))
   const messageCount = Object.values(state.messages).reduce((total, roomMessages) => total + roomMessages.length, 0)
-  const avatarLabel = knownAvatars.get(state.avatarId)?.label ?? 'Avatar da demonstração'
+  const avatarLabel = knownAvatars.get(state.avatarId)?.label ?? t('Avatar da demonstração')
   return {
     state,
     summary: {
@@ -339,10 +340,10 @@ export function validateDemoImportDocument(value: unknown): ValidatedDemoImport 
 }
 
 export function parseDemoImportText(text: string): ValidatedDemoImport {
-  if (new TextEncoder().encode(text).byteLength > MAX_DEMO_IMPORT_BYTES) throw new Error('O arquivo excede o limite de 5 MiB.')
+  if (new TextEncoder().encode(text).byteLength > MAX_DEMO_IMPORT_BYTES) throw new Error(t('O arquivo excede o limite de 5 MiB.'))
   let parsed: unknown
   try { parsed = JSON.parse(text) }
-  catch { throw new Error('O arquivo não contém JSON válido.') }
+  catch { throw new Error(t('O arquivo não contém JSON válido.')) }
   return validateDemoImportDocument(parsed)
 }
 
