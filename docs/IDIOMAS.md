@@ -12,3 +12,5 @@ O app tem português (Brasil), inglês e espanhol.
 - **Trocar de idioma recarrega a página.** Dados gravados (mensagens, rascunhos, denúncias) não mudam de idioma. As mensagens iniciais das salas ficam gravadas em português e são traduzidas só na hora de exibir.
 - **Testes:** `tests/i18n.test.ts` falha quando falta uma chave num catálogo, quando uma tradução perde ou ganha uma `{variável}` e quando o código usa `t()` com um texto que não está nos catálogos. Fora do navegador (testes e build) o idioma é sempre português, mesmo que a máquina esteja em inglês.
 - **Textos legais** (política de privacidade, segurança infantil, regras de uso): as traduções são rascunhos e precisam de revisão humana antes de publicar.
+- **Dados de demonstração** (salas, perfis, encontros, sugestões de conversa) e **erros dos serviços** também são traduzidos. A busca nas salas procura no texto exibido, então as mensagens iniciais são encontradas no idioma da tela.
+- **Não há IA no app.** As "sugestões para começar" são frases fixas de cada sala, traduzidas nos três catálogos; nada é gerado nem simulado por modelo de linguagem.

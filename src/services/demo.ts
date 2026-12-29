@@ -6,6 +6,7 @@ import { createDemoId } from '../domain/ids'
 import { COMMUNITY_RULES_VERSION } from '../data/community-rules'
 import type { OlimpoServices } from './contracts'
 import { createDemoExportDocument, createDemoStateStorage, DEMO_LIMITS, DEMO_STATE_VERSION, validateDemoImportDocument, validatePersistedDemoState, type DemoPersistenceStatus, type PersistedDemoState } from './demo-storage'
+import { t } from '../i18n/index'
 
 export function createDemoServices({ now = () => new Date() }: { now?: () => Date } = {}): OlimpoServices {
   const demoEvents = buildDemoEvents(now())
@@ -68,7 +69,7 @@ export function createDemoServices({ now = () => new Date() }: { now?: () => Dat
   // Replaces what is in memory with a validated stored state. Does not write to storage.
   function applyState(state: PersistedDemoState) {
     const avatar = demoAvatars.find((candidate) => candidate.id === state.avatarId)
-    if (!avatar) throw new Error('O avatar do arquivo não existe nesta demonstração.')
+    if (!avatar) throw new Error(t('O avatar do arquivo não existe nesta demonstração.'))
     currentProfile = { ...currentProfile, avatar: structuredClone(avatar) }
     messages = structuredClone(state.messages)
     draftsByRoom = structuredClone(state.draftsByRoom)
@@ -138,13 +139,13 @@ export function createDemoServices({ now = () => new Date() }: { now?: () => Dat
           profileId: currentProfile.id,
           displayName: currentProfile.displayName,
           avatar: structuredClone(currentProfile.avatar),
-          role: 'Você · explorador',
+          role: t('Você · explorador'),
           status: 'online',
         }] : []
         return [...seeded, ...current]
       },
       joinRoom: (roomId) => {
-        if (!rooms.some((room) => room.id === roomId)) throw new Error('A sala selecionada não existe.')
+        if (!rooms.some((room) => room.id === roomId)) throw new Error(t('A sala selecionada não existe.'))
         currentRoomId = roomId
         return {
           id: `presence-${currentProfile.id}-${roomId}`,
@@ -152,7 +153,7 @@ export function createDemoServices({ now = () => new Date() }: { now?: () => Dat
           profileId: currentProfile.id,
           displayName: currentProfile.displayName,
           avatar: structuredClone(currentProfile.avatar),
-          role: 'Você · explorador',
+          role: t('Você · explorador'),
           status: 'online',
         }
       },
@@ -164,8 +165,8 @@ export function createDemoServices({ now = () => new Date() }: { now?: () => Dat
       getDraft: (roomId) => draftsByRoom[roomId] ?? '',
       setDraft: (roomId, text) => {
         adoptExternalChange()
-        if (!messages[roomId]) throw new Error('A sala selecionada não existe.')
-        if (typeof text !== 'string' || text.length > 300) throw new Error('O rascunho deve ter até 300 caracteres.')
+        if (!messages[roomId]) throw new Error(t('A sala selecionada não existe.'))
+        if (typeof text !== 'string' || text.length > 300) throw new Error(t('O rascunho deve ter até 300 caracteres.'))
         if (text.length === 0) delete draftsByRoom[roomId]
         else draftsByRoom[roomId] = text
         saveState()
@@ -178,8 +179,8 @@ export function createDemoServices({ now = () => new Date() }: { now?: () => Dat
         const index = savedMessages.findIndex((reference) => reference.messageId === messageId)
         if (index >= 0) savedMessages.splice(index, 1)
         else {
-          if (!message) throw new Error('Esta mensagem não existe nesta demonstração.')
-          if (savedMessages.length >= DEMO_LIMITS.savedMessages) throw new Error('A lista chegou ao limite de 2.500 mensagens salvas. Remova alguma para salvar outra.')
+          if (!message) throw new Error(t('Esta mensagem não existe nesta demonstração.'))
+          if (savedMessages.length >= DEMO_LIMITS.savedMessages) throw new Error(t('A lista chegou ao limite de 2.500 mensagens salvas. Remova alguma para salvar outra.'))
           savedMessages.push({ messageId: message.id, roomId: message.roomId })
         }
         saveState()
@@ -187,13 +188,13 @@ export function createDemoServices({ now = () => new Date() }: { now?: () => Dat
       },
       sendToRoom: (roomId, text, replyToMessageId) => {
         adoptExternalChange()
-        if (!messages[roomId]) throw new Error('A sala selecionada não existe.')
-        if (messages[roomId].length >= DEMO_LIMITS.messagesPerRoom) throw new Error('Esta sala chegou ao limite de 500 mensagens da demonstração. Seu rascunho foi mantido; exporte os dados ou reinicie a demonstração para continuar.')
+        if (!messages[roomId]) throw new Error(t('A sala selecionada não existe.'))
+        if (messages[roomId].length >= DEMO_LIMITS.messagesPerRoom) throw new Error(t('Esta sala chegou ao limite de 500 mensagens da demonstração. Seu rascunho foi mantido; exporte os dados ou reinicie a demonstração para continuar.'))
         const replySource = replyToMessageId
           ? messages[roomId].find((candidate) => candidate.id === replyToMessageId)
           : undefined
         if (replyToMessageId && !replySource) {
-          throw new Error('A mensagem original não está disponível nesta sala; escolha outra mensagem ou cancele a resposta.')
+          throw new Error(t('A mensagem original não está disponível nesta sala; escolha outra mensagem ou cancele a resposta.'))
         }
         const message = createMessage({
           id: createDemoId('demo-message'),
@@ -203,7 +204,7 @@ export function createDemoServices({ now = () => new Date() }: { now?: () => Dat
           createdAt: new Date().toISOString(),
         })
         if (replySource && replySource.id !== message.id) message.replyToMessageId = replySource.id
-        else if (replySource) throw new Error('Uma mensagem não pode responder a si mesma.')
+        else if (replySource) throw new Error(t('Uma mensagem não pode responder a si mesma.'))
         messages[roomId].push(message)
         delete draftsByRoom[roomId]
         saveState()
@@ -211,11 +212,11 @@ export function createDemoServices({ now = () => new Date() }: { now?: () => Dat
       },
       editInRoom: (roomId, messageId, text) => {
         adoptExternalChange()
-        if (!messages[roomId]) throw new Error('A sala selecionada não existe.')
+        if (!messages[roomId]) throw new Error(t('A sala selecionada não existe.'))
         const message = messages[roomId].find((candidate) => candidate.id === messageId)
-        if (!message) throw new Error('Esta mensagem não existe nesta sala.')
-        if (message.roomId !== roomId) throw new Error('A mensagem não pertence à sala selecionada.')
-        if (message.authorId !== currentProfile.id) throw new Error('Somente o perfil atual pode editar as próprias mensagens.')
+        if (!message) throw new Error(t('Esta mensagem não existe nesta sala.'))
+        if (message.roomId !== roomId) throw new Error(t('A mensagem não pertence à sala selecionada.'))
+        if (message.authorId !== currentProfile.id) throw new Error(t('Somente o perfil atual pode editar as próprias mensagens.'))
         const updated = editMessageText(message, text)
         Object.assign(message, updated)
         saveState()
@@ -223,11 +224,11 @@ export function createDemoServices({ now = () => new Date() }: { now?: () => Dat
       },
       removeFromRoom: (roomId, messageId) => {
         adoptExternalChange()
-        if (!messages[roomId]) throw new Error('A sala selecionada não existe.')
+        if (!messages[roomId]) throw new Error(t('A sala selecionada não existe.'))
         const message = messages[roomId].find((candidate) => candidate.id === messageId)
-        if (!message) throw new Error('Esta mensagem não existe nesta sala.')
-        if (message.roomId !== roomId) throw new Error('A mensagem não pertence à sala selecionada.')
-        if (message.authorId !== currentProfile.id) throw new Error('Somente o perfil atual pode remover as próprias mensagens.')
+        if (!message) throw new Error(t('Esta mensagem não existe nesta sala.'))
+        if (message.roomId !== roomId) throw new Error(t('A mensagem não pertence à sala selecionada.'))
+        if (message.authorId !== currentProfile.id) throw new Error(t('Somente o perfil atual pode remover as próprias mensagens.'))
         if (!message.deleted) {
           message.text = 'Esta mensagem foi removida pelo autor.'
           message.deleted = true
@@ -237,9 +238,9 @@ export function createDemoServices({ now = () => new Date() }: { now?: () => Dat
       },
       toggleReaction: (messageId, emoji) => {
         adoptExternalChange()
-        if (!messageReactionEmojis.includes(emoji)) throw new Error('Selecione uma reação disponível nesta demonstração.')
+        if (!messageReactionEmojis.includes(emoji)) throw new Error(t('Selecione uma reação disponível nesta demonstração.'))
         const message = Object.values(messages).flat().find((candidate) => candidate.id === messageId)
-        if (!message) throw new Error('Esta mensagem não existe nesta demonstração.')
+        if (!message) throw new Error(t('Esta mensagem não existe nesta demonstração.'))
         const current = message.reactions.find((reaction) => reaction.profileId === currentProfile.id)
         message.reactions = current?.emoji === emoji
           ? []
@@ -258,7 +259,7 @@ export function createDemoServices({ now = () => new Date() }: { now?: () => Dat
       updateAvatar: (avatarId) => {
         adoptExternalChange()
         const avatar: Avatar | undefined = demoAvatars.find((candidate) => candidate.id === avatarId)
-        if (!avatar) throw new Error('O avatar selecionado não existe.')
+        if (!avatar) throw new Error(t('O avatar selecionado não existe.'))
         currentProfile = { ...currentProfile, avatar: structuredClone(avatar) }
         saveState()
         return structuredClone(currentProfile)
@@ -269,10 +270,10 @@ export function createDemoServices({ now = () => new Date() }: { now?: () => Dat
       listForProfile: (profileId) => connections.filter((connection) => connection.fromProfileId === profileId || connection.toProfileId === profileId).map((connection) => ({ ...connection })),
       requestConnection: (toProfileId) => {
         adoptExternalChange()
-        if (!findProfile(toProfileId)) throw new Error('O perfil de destino não existe na demonstração.')
-        if (toProfileId === currentProfile.id) throw new Error('Você já está vendo o seu perfil.')
-        if (hasPendingConnection(connections, currentProfile.id, toProfileId)) throw new Error('Este pedido demonstrativo já foi enviado.')
-        if (findConnectionBetween(connections, currentProfile.id, toProfileId)?.status === 'accepted') throw new Error('Vocês já são conexões.')
+        if (!findProfile(toProfileId)) throw new Error(t('O perfil de destino não existe na demonstração.'))
+        if (toProfileId === currentProfile.id) throw new Error(t('Você já está vendo o seu perfil.'))
+        if (hasPendingConnection(connections, currentProfile.id, toProfileId)) throw new Error(t('Este pedido demonstrativo já foi enviado.'))
+        if (findConnectionBetween(connections, currentProfile.id, toProfileId)?.status === 'accepted') throw new Error(t('Vocês já são conexões.'))
         const connection = createConnection({
           // Random like message/report ids: a count-based id could repeat one from imported data,
           // and duplicate ids make the whole persisted state invalid on the next load.
@@ -284,7 +285,7 @@ export function createDemoServices({ now = () => new Date() }: { now?: () => Dat
         if (connections.length >= DEMO_LIMITS.connections) {
           // Cancelled invites are not shown anywhere; drop the oldest one to make room.
           const stale = connections.findIndex((candidate) => candidate.status === 'cancelled')
-          if (stale < 0) throw new Error('A demonstração chegou ao limite de 200 convites. Exporte os dados ou reinicie para continuar.')
+          if (stale < 0) throw new Error(t('A demonstração chegou ao limite de 200 convites. Exporte os dados ou reinicie para continuar.'))
           const [removed] = connections.splice(stale, 1)
           notifications = notifications.filter((notification) => notification.kind !== 'connection_invite' || notification.connectionId !== removed.id)
         }
@@ -295,8 +296,8 @@ export function createDemoServices({ now = () => new Date() }: { now?: () => Dat
       respondToInvite: (inviteId, recipientProfileId, decision) => {
         adoptExternalChange()
         const index = connections.findIndex((connection) => connection.id === inviteId)
-        if (index < 0) throw new Error('Este convite não existe na demonstração.')
-        if (!findProfile(recipientProfileId)) throw new Error('O perfil destinatário não existe na demonstração.')
+        if (index < 0) throw new Error(t('Este convite não existe na demonstração.'))
+        if (!findProfile(recipientProfileId)) throw new Error(t('O perfil destinatário não existe na demonstração.'))
         const updated = respondToConnection(connections[index], recipientProfileId, decision)
         connections[index] = updated
         saveState()
@@ -305,7 +306,7 @@ export function createDemoServices({ now = () => new Date() }: { now?: () => Dat
       cancelInvite: (inviteId, senderProfileId) => {
         adoptExternalChange()
         const index = connections.findIndex((connection) => connection.id === inviteId)
-        if (index < 0) throw new Error('Este convite não existe na demonstração.')
+        if (index < 0) throw new Error(t('Este convite não existe na demonstração.'))
         const updated = cancelConnection(connections[index], senderProfileId)
         connections[index] = updated
         saveState()
@@ -317,14 +318,14 @@ export function createDemoServices({ now = () => new Date() }: { now?: () => Dat
       submit: (input) => {
         adoptExternalChange()
         if (reports.some((report) => report.targetType === input.targetType && report.targetId === input.targetId)) {
-          throw new Error('Este item já foi sinalizado nesta demonstração.')
+          throw new Error(t('Este item já foi sinalizado nesta demonstração.'))
         }
         if (input.targetType === 'profile') {
-          if (!findProfile(input.targetId) || input.targetId === currentProfile.id) throw new Error('Este perfil não pode ser sinalizado na demonstração.')
+          if (!findProfile(input.targetId) || input.targetId === currentProfile.id) throw new Error(t('Este perfil não pode ser sinalizado na demonstração.'))
         } else if (!rooms.some((room) => messages[room.id]?.some((message) => message.id === input.targetId))) {
-          throw new Error('Esta mensagem não existe na demonstração.')
+          throw new Error(t('Esta mensagem não existe na demonstração.'))
         }
-        if (reports.length >= DEMO_LIMITS.reports) throw new Error('A demonstração chegou ao limite de registros de sinalização.')
+        if (reports.length >= DEMO_LIMITS.reports) throw new Error(t('A demonstração chegou ao limite de registros de sinalização.'))
         const report = createDemoReport({ ...input, id: createDemoId('demo-report'), createdAt: new Date().toISOString() })
         reports.push(report)
         saveState()
@@ -345,11 +346,11 @@ export function createDemoServices({ now = () => new Date() }: { now?: () => Dat
       register: (eventId, profileId) => {
         adoptExternalChange()
         const event = demoEvents.find((candidate) => candidate.id === eventId)
-        if (!event) throw new Error('Este encontro nao existe nesta demonstracao.')
-        if (profileId !== currentProfile.id) throw new Error('Somente o participante atual pode se inscrever nesta demonstracao.')
-        if (hasEventStarted(event, now())) throw new Error('Este encontro já começou e não aceita novas inscrições.')
+        if (!event) throw new Error(t('Este encontro nao existe nesta demonstracao.'))
+        if (profileId !== currentProfile.id) throw new Error(t('Somente o participante atual pode se inscrever nesta demonstracao.'))
+        if (hasEventStarted(event, now())) throw new Error(t('Este encontro já começou e não aceita novas inscrições.'))
         if (eventRegistrations.some((registration) => registration.eventId === eventId && registration.profileId === profileId)) {
-          throw new Error('A inscricao neste encontro ja esta ativa.')
+          throw new Error(t('A inscricao neste encontro ja esta ativa.'))
         }
         const registration = createEventRegistration(event, profileId)
         eventRegistrations.push(registration)
@@ -359,9 +360,9 @@ export function createDemoServices({ now = () => new Date() }: { now?: () => Dat
       },
       cancelRegistration: (eventId, profileId) => {
         adoptExternalChange()
-        if (profileId !== currentProfile.id) throw new Error('Somente o participante atual pode cancelar esta inscricao.')
+        if (profileId !== currentProfile.id) throw new Error(t('Somente o participante atual pode cancelar esta inscricao.'))
         const index = eventRegistrations.findIndex((registration) => registration.eventId === eventId && registration.profileId === profileId)
-        if (index < 0) throw new Error('Esta inscricao demonstrativa nao esta ativa.')
+        if (index < 0) throw new Error(t('Esta inscricao demonstrativa nao esta ativa.'))
         eventRegistrations.splice(index, 1)
         recordEventNotification(eventId, 'cancelled')
         saveState()
@@ -381,7 +382,7 @@ export function createDemoServices({ now = () => new Date() }: { now?: () => Dat
       markAsRead: (notificationId) => {
         adoptExternalChange()
         const index = notifications.findIndex((notification) => notification.id === notificationId)
-        if (index < 0) throw new Error('Esta notificacao demonstrativa nao existe.')
+        if (index < 0) throw new Error(t('Esta notificacao demonstrativa nao existe.'))
         if (!notifications[index].readAt) {
           notifications[index] = markNotificationRead(notifications[index], new Date().toISOString())
           saveState()
@@ -402,7 +403,7 @@ export function createDemoServices({ now = () => new Date() }: { now?: () => Dat
       isBlocked: (profileId) => isBlocked(profileId),
       block: (profileId) => {
         adoptExternalChange()
-        if (profileId === currentProfile.id || !demoCommunityProfiles.some((candidate) => candidate.id === profileId)) throw new Error('Este perfil não pode ser bloqueado.')
+        if (profileId === currentProfile.id || !demoCommunityProfiles.some((candidate) => candidate.id === profileId)) throw new Error(t('Este perfil não pode ser bloqueado.'))
         if (isBlocked(profileId)) return
         blockedProfileIds = [...blockedProfileIds, profileId]
         saveState()
@@ -423,10 +424,10 @@ export function createDemoServices({ now = () => new Date() }: { now?: () => Dat
       sendFeedback: (kind, text) => {
         adoptExternalChange()
         const trimmed = typeof text === 'string' ? text.trim() : ''
-        if (!['suggestion', 'problem', 'safety'].includes(kind)) throw new Error('Escolha o tipo de mensagem.')
-        if (!trimmed) throw new Error('Escreva o que você quer contar.')
-        if (trimmed.length > DEMO_LIMITS.feedbackText) throw new Error(`O texto deve ter até ${DEMO_LIMITS.feedbackText} caracteres.`)
-        if (feedback.length >= DEMO_LIMITS.feedback) throw new Error('A demonstração chegou ao limite de mensagens de feedback.')
+        if (!['suggestion', 'problem', 'safety'].includes(kind)) throw new Error(t('Escolha o tipo de mensagem.'))
+        if (!trimmed) throw new Error(t('Escreva o que você quer contar.'))
+        if (trimmed.length > DEMO_LIMITS.feedbackText) throw new Error(t('O texto deve ter até {feedbackText} caracteres.', { feedbackText: DEMO_LIMITS.feedbackText }))
+        if (feedback.length >= DEMO_LIMITS.feedback) throw new Error(t('A demonstração chegou ao limite de mensagens de feedback.'))
         const entry: FeedbackEntry = { id: createDemoId('demo-feedback'), kind, text: trimmed, createdAt: new Date().toISOString() }
         feedback.push(entry)
         saveState()

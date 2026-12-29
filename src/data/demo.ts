@@ -1,21 +1,22 @@
 import type { Avatar, Message, Profile, Presence, TerritoryRoom } from '../domain/models'
 import { guide, territories } from './territories'
+import { t } from '../i18n/index'
 
 export const demoAvatars: Avatar[] = [
-  { id: 'explorer', label: 'Explorador', emoji: '🧭' },
-  { id: 'botanist', label: 'Botânico', emoji: '🌿' },
-  { id: 'builder', label: 'Construtor', emoji: '🛠️' },
-  { id: 'creative', label: 'Criativo', emoji: '✨' },
-  { id: 'observer', label: 'Observador', emoji: '🌙' },
-  { id: 'solar', label: 'Solar', emoji: '☀️' },
+  { id: 'explorer', label: t('Explorador'), emoji: '🧭' },
+  { id: 'botanist', label: t('Botânico'), emoji: '🌿' },
+  { id: 'builder', label: t('Construtor'), emoji: '🛠️' },
+  { id: 'creative', label: t('Criativo'), emoji: '✨' },
+  { id: 'observer', label: t('Observador'), emoji: '🌙' },
+  { id: 'solar', label: t('Solar'), emoji: '☀️' },
 ]
 
 export const demoProfile: Profile = {
   id: 'demo-alex', displayName: 'Alex', handle: '@alex.explora', avatar: demoAvatars[0],
-  bio: 'Construindo ideias, um passo de cada vez.',
-  interests: ['Inteligência artificial', 'Produtos digitais', 'Novas conexões'],
+  bio: t('Construindo ideias, um passo de cada vez.'),
+  interests: [t('Inteligência artificial'), t('Produtos digitais'), t('Novas conexões')],
   territoryAffinities: ['athena', 'hephaestus', 'hermes'],
-  gamification: { level: 1, points: 30, badges: ['Primeiros passos'] },
+  gamification: { level: 1, points: 30, badges: [t('Primeiros passos')] },
 }
 
 export const demoGuide = guide
@@ -29,9 +30,9 @@ const communityAvatars = [
   { id: 'nina', label: 'Nina', emoji: '🌙' },
 ]
 export const demoCommunityProfiles: Profile[] = [
-  { id: 'lia', displayName: 'Lia', handle: '@lia.cria', avatar: communityAvatars[0], bio: 'Designer de produto, colecionadora de boas perguntas e ideias simples.', interests: ['Design de produto', 'Comunidades', 'Acessibilidade'], territoryAffinities: ['hermes', 'delphi', 'dionysus'], gamification: { level: 2, points: 85, badges: ['Boas-vindas', 'Boa conversa'] } },
-  { id: 'caio', displayName: 'Caio', handle: '@caio.construi', avatar: communityAvatars[1], bio: 'Construindo produtos digitais e compartilhando o que aprende.', interests: ['Desenvolvimento', 'SaaS', 'Inteligência artificial'], territoryAffinities: ['hephaestus', 'athena'], gamification: { level: 3, points: 140, badges: ['Construtor'] } },
-  { id: 'nina', displayName: 'Nina', handle: '@nina.descobre', avatar: communityAvatars[2], bio: 'Exploradora de ideias, histórias e novas conexões.', interests: ['Pesquisa', 'Educação', 'Criatividade'], territoryAffinities: ['delphi', 'dionysus', 'athena'], gamification: { level: 1, points: 45, badges: ['Primeiros passos'] } },
+  { id: 'lia', displayName: 'Lia', handle: '@lia.cria', avatar: communityAvatars[0], bio: t('Designer de produto, colecionadora de boas perguntas e ideias simples.'), interests: [t('Design de produto'), t('Comunidades'), t('Acessibilidade')], territoryAffinities: ['hermes', 'delphi', 'dionysus'], gamification: { level: 2, points: 85, badges: ['Boas-vindas', t('Boa conversa')] } },
+  { id: 'caio', displayName: 'Caio', handle: '@caio.construi', avatar: communityAvatars[1], bio: t('Construindo produtos digitais e compartilhando o que aprende.'), interests: [t('Desenvolvimento'), 'SaaS', t('Inteligência artificial')], territoryAffinities: ['hephaestus', 'athena'], gamification: { level: 3, points: 140, badges: [t('Construtor')] } },
+  { id: 'nina', displayName: 'Nina', handle: '@nina.descobre', avatar: communityAvatars[2], bio: t('Exploradora de ideias, histórias e novas conexões.'), interests: [t('Pesquisa'), t('Educação'), t('Criatividade')], territoryAffinities: ['delphi', 'dionysus', 'athena'], gamification: { level: 1, points: 45, badges: [t('Primeiros passos')] } },
   guide,
 ]
 const seedTexts = [
@@ -54,7 +55,7 @@ export const messageSeeds: Record<string, MessageSeed[]> = Object.fromEntries(te
 
 type PresenceSeed = Omit<Presence, 'roomId'>
 export const presenceSeeds: Record<string, PresenceSeed[]> = Object.fromEntries(territories.map((room) => [room.id, [
-  { profileId: 'lia', displayName: 'Lia', avatar: seedAvatar(communityAvatars[0]), role: 'Design & produto', status: 'online' as const },
-  { profileId: 'caio', displayName: 'Caio', avatar: seedAvatar(communityAvatars[1]), role: 'Desenvolvimento', status: 'online' as const },
-  { profileId: 'nina', displayName: 'Nina', avatar: seedAvatar(communityAvatars[2]), role: 'Exploradora', status: 'online' as const },
+  { profileId: 'lia', displayName: 'Lia', avatar: seedAvatar(communityAvatars[0]), role: t('Design & produto'), status: 'online' as const },
+  { profileId: 'caio', displayName: 'Caio', avatar: seedAvatar(communityAvatars[1]), role: t('Desenvolvimento'), status: 'online' as const },
+  { profileId: 'nina', displayName: 'Nina', avatar: seedAvatar(communityAvatars[2]), role: t('Exploradora'), status: 'online' as const },
 ].map((person) => ({ ...person, id: `presence-${room.id}-${person.profileId}` }))]))

@@ -153,7 +153,7 @@ export default function App() {
   const plazaIsCurrent = nav.screen === 'city' || nav.screen === 'room' || nav.screen === 'discover' || (nav.screen === 'profile' && !isOwnProfile)
   const avatar = profile.avatar.emoji
   const messages = services.messages.listByRoom(active.id)
-  const messageSearchResults = searchRoomMessages(messages, messageSearchQuery)
+  const messageSearchResults = searchRoomMessages(messages.map((message) => ({ ...message, text: messageText(message) })), messageSearchQuery)
   const replyTarget = replyToMessageId ? messages.find((message) => message.id === replyToMessageId) : undefined
   const savedReferences = services.messages.listSaved()
   const participants = services.participants.listByRoom(active.id)
