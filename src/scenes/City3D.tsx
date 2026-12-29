@@ -5,6 +5,7 @@ import type { Avatar, Profile, TerritoryRoom } from '../domain/models'
 import ProfilePicker from '../ui/ProfilePicker'
 import { watchContextLoss } from './context-loss'
 import { createFrameMonitor } from './frame-monitor'
+import { t } from '../i18n/index'
 
 type City3DFailureReason = 'context-lost' | 'performance'
 
@@ -232,16 +233,16 @@ export default function City3D(props: { rooms: TerritoryRoom[]; profiles: Profil
     <Scene rooms={props.rooms} activeId={props.activeId} onSelect={props.onSelect} onFailure={props.onFailure} onSettled={() => setMonitoring(false)} />
     <SpartanAvatar avatar={props.avatar} />
   </Canvas>
-  <span className="sr-only">Representação espartana do seu avatar: {props.avatar.label} {props.avatar.emoji}.</span>
-  <div className="scene-profile-picker"><ProfilePicker profiles={props.profiles} selectedId={props.selectedProfileId} onSelect={props.onSelectProfile} label="Participantes fictícios da praça" /></div>
-  <div className="scene-camera-controls" role="group" aria-label="Controles da câmera da praça 3D" aria-describedby="scene-camera-help" aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown" onKeyDown={handleCameraKeys}>
+  <span className="sr-only">{t('Representação espartana do seu avatar:')}{' '}{props.avatar.label} {props.avatar.emoji}.</span>
+  <div className="scene-profile-picker"><ProfilePicker profiles={props.profiles} selectedId={props.selectedProfileId} onSelect={props.onSelectProfile} label={t('Participantes fictícios da praça')} /></div>
+  <div className="scene-camera-controls" role="group" aria-label={t('Controles da câmera da praça 3D')} aria-describedby="scene-camera-help" aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown" onKeyDown={handleCameraKeys}>
     <div className="scene-camera-buttons">
-      <button type="button" aria-label="Inclinar câmera para cima" onClick={() => tiltCamera(-1)}>↑</button>
-      <button type="button" aria-label="Girar câmera para a esquerda" onClick={() => turnCamera(-1)}>←</button>
-      <button type="button" aria-label="Inclinar câmera para baixo" onClick={() => tiltCamera(1)}>↓</button>
-      <button type="button" aria-label="Girar câmera para a direita" onClick={() => turnCamera(1)}>→</button>
+      <button type="button" aria-label={t('Inclinar câmera para cima')} onClick={() => tiltCamera(-1)}>↑</button>
+      <button type="button" aria-label={t('Girar câmera para a esquerda')} onClick={() => turnCamera(-1)}>←</button>
+      <button type="button" aria-label={t('Inclinar câmera para baixo')} onClick={() => tiltCamera(1)}>↓</button>
+      <button type="button" aria-label={t('Girar câmera para a direita')} onClick={() => turnCamera(1)}>→</button>
     </div>
-    <small id="scene-camera-help">Foque um controle; use ← → para girar e ↑ ↓ para inclinar.</small>
+    <small id="scene-camera-help">{t('Foque um controle; use ← → para girar e ↑ ↓ para inclinar.')}</small>
   </div>
   </div>
 }
