@@ -659,4 +659,5 @@ export const ptBR: Record<string, string> = {
   "Cheguei para uma pausa e uma conversa leve.": "Cheguei para uma pausa e uma conversa leve.",
   "Bem-vinda! Qual assunto está animando vocês?": "Bem-vinda! Qual assunto está animando vocês?",
   "Sempre cabe uma boa história por aqui.": "Sempre cabe uma boa história por aqui.",
+  "Voltar à sala {name}": "Voltar à sala {name}",
 }

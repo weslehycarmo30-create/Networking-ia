@@ -659,4 +659,5 @@ export const en: Record<string, string> = {
   "Cheguei para uma pausa e uma conversa leve.": "I came for a break and a light chat.",
   "Bem-vinda! Qual assunto está animando vocês?": "Welcome! Which topic is getting you excited?",
   "Sempre cabe uma boa história por aqui.": "There’s always room for a good story here.",
+  "Voltar à sala {name}": "Back to the {name} room",
 }

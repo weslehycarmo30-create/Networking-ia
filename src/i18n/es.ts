@@ -659,4 +659,5 @@ export const es: Record<string, string> = {
   "Cheguei para uma pausa e uma conversa leve.": "Vine para una pausa y una charla ligera.",
   "Bem-vinda! Qual assunto está animando vocês?": "¡Bienvenida! ¿Qué tema los entusiasma?",
   "Sempre cabe uma boa história por aqui.": "Siempre hay lugar para una buena historia por aquí.",
+  "Voltar à sala {name}": "Volver a la sala {name}",
 }

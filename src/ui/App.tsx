@@ -8,10 +8,11 @@ import type { Connection, Message, MessageReactionEmoji, Profile, ReportReason, 
 import { createDemoServices } from '../services/demo'
 import CommunityRules from './CommunityRules'
 import SafetyCenter from './SafetyCenter'
-import { navigateToTerritory, type NavigationState } from '../navigation/routes'
+import { backAction, navigateToTerritory, type NavigationState } from '../navigation/routes'
 import ProfilePicker from './ProfilePicker'
 import MemberDiscovery, { type MemberDiscoveryFilters } from './MemberDiscovery'
 import ReportDialog from './ReportDialog'
+import { focusAfterRulesAccepted, hasCoarsePointer } from './rules-focus'
 import CommunityEvents from './CommunityEvents'
 import ConversationSuggestions from './ConversationSuggestions'
 import MessageReactionControls from './MessageReactionControls'
@@ -82,6 +83,12 @@ export default function App() {
     return () => window.removeEventListener('storage', onStorage)
   }, [services])
   const [nav, setNav] = useState<NavigationState>({ screen: 'landing' })
+  const androidBack = useRef<() => boolean>(() => false)
+  useEffect(() => {
+    const target = window as Window & { olimpoBack?: () => boolean }
+    target.olimpoBack = () => androidBack.current()
+    return () => { delete target.olimpoBack }
+  }, [])
   const [profileReturnTo, setProfileReturnTo] = useState<NavigationState>({ screen: 'city' })
   const [discoveryReturnTo, setDiscoveryReturnTo] = useState<NavigationState>({ screen: 'city' })
   const [discoveryFilters, setDiscoveryFilters] = useState<MemberDiscoveryFilters>({ query: '', interest: '', territoryId: '' })
@@ -304,7 +311,7 @@ export default function App() {
   const profileReturnLabel = profileReturnTo.screen === 'discover'
     ? t('Voltar à Ágora de Hermes')
     : profileReturnTo.screen === 'room'
-      ? `Voltar à sala ${services.rooms.getRoom(profileReturnTo.territoryId ?? '')?.name ?? ''}`
+      ? t('Voltar à sala {name}', { name: services.rooms.getRoom(profileReturnTo.territoryId ?? '')?.name ?? '' })
       : profileReturnTo.screen === 'city' && showEvents
         ? t('Voltar aos encontros da comunidade')
       : t('Voltar à Praça Central')
@@ -424,7 +431,11 @@ export default function App() {
     services.safety.acceptRules()
     refreshServices()
     showFeedback(t('Regras aceitas. Você já pode conversar.'))
-    window.requestAnimationFrame(() => messageInput.current?.focus())
+    window.requestAnimationFrame(() => {
+      if (focusAfterRulesAccepted(hasCoarsePointer()) === 'message') { messageInput.current?.focus(); return }
+      const heading = document.querySelector<HTMLElement>('.room-heading h1')
+      if (heading) { heading.tabIndex = -1; heading.focus({ preventScroll: true }) }
+    })
   }
 
   function submitDemoReport(reason: ReportReason, note: string) {
@@ -716,6 +727,23 @@ export default function App() {
   function connectionPerson(connection: Connection, ownerId: string): Profile | undefined {
     const otherId = connection.fromProfileId === ownerId ? connection.toProfileId : connection.fromProfileId
     return services.profile.getProfile(otherId)
+  }
+
+  // OLIMPO-109: the Android app (MainActivity) calls window.olimpoBack() on the back button;
+  // true means the page handled it. An open dialog closes first, as with Escape.
+  androidBack.current = () => {
+    const dialog = document.querySelector<HTMLDialogElement>('dialog[open]')
+    if (dialog) {
+      if (dialog.dispatchEvent(new Event('cancel', { cancelable: true }))) dialog.close()
+      return true
+    }
+    const action = backAction(nav.screen)
+    if (action === 'exit') return false
+    if (action === 'landing') setNav({ screen: 'landing' })
+    else if (action === 'city') goCity()
+    else if (action === 'close-discovery') closeDiscovery()
+    else closeProfile()
+    return true
   }
 
   const mapEnterButton = <button className="map-enter" onClick={() => goRoom(mapSelected)}>{t('Entrar na sala')}{' '}<b>{mapSelected.name}</b><span aria-hidden="true">→</span></button>
