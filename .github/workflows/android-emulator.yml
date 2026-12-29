@@ -1,0 +1,121 @@
+name: Android no emulador (API 36)
+
+# OLIMPO-109: builds a test APK, signs it with a throwaway debug key made here, installs it on an
+# Android 16 (API 36) emulator and drives it like a person would (scripts/android-emulator-check.mjs):
+# the 3 device languages, main navigation, the back button, closing and reopening, no internet.
+# Fails if the app crashes, if the log has an error or if a screenshot is a single colour.
+# No secrets, no store key, nothing is published. The images and the log are kept as an artifact.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'android/**'
+      - 'src/**'
+      - 'index.html'
+      - 'capacitor.config.json'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'vite.config.ts'
+      - 'scripts/android-emulator-check.mjs'
+      - 'scripts/png-colors.mjs'
+      - '.github/workflows/android-emulator.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-emulator-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  emulator:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    env:
+      API: 36
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+
+      # Only for this test APK: lets the check read the page through the WebView's inspection port.
+      # The committed capacitor.config.json (used by the store bundle) keeps it off.
+      - name: Turn on WebView inspection for the test build
+        run: node -e "const f='capacitor.config.json';const c=JSON.parse(require('fs').readFileSync(f));c.android.webContentsDebuggingEnabled=true;require('fs').writeFileSync(f,JSON.stringify(c,null,2))"
+      - run: npm run android:sync
+
+      - name: Use the runner's JDK 21
+        run: echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+      - name: Accept Android SDK licenses
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+      # A new debug key made on this runner and thrown away with it: not a store key.
+      - name: Make a throwaway debug key
+        run: |
+          rm -f ~/.android/debug.keystore
+          mkdir -p ~/.android
+          keytool -genkeypair -noprompt -keystore ~/.android/debug.keystore -storepass android \
+            -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 30 \
+            -dname "CN=Android Debug,O=Android,C=US"
+      - name: Build the test APK
+        working-directory: android
+        run: |
+          set -o pipefail
+          bash ./gradlew --no-daemon assembleDebug 2>&1 | tee ../gradle-build.log
+      - name: Check the APK and its signature
+        run: |
+          APK=android/app/build/outputs/apk/debug/app-debug.apk
+          test -f "$APK"; ls -l "$APK"
+          APKSIGNER=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$APKSIGNER" verify --print-certs "$APK" | tee apk-signature.txt
+          grep -q "CN=Android Debug" apk-signature.txt
+          unzip -p "$APK" assets/capacitor.config.json | grep -q '"webContentsDebuggingEnabled": true'
+
+      - name: Turn on emulator acceleration (KVM)
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Emulator cache
+        id: avd
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.android/avd/*
+            ~/.android/adb*
+          key: avd-${{ env.API }}-google_apis-pixel_6-v1
+      - name: Create the emulator (only when not cached)
+        if: steps.avd.outputs.cache-hit != 'true'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ env.API }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          force-avd-creation: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: echo "emulador criado"
+      - name: Install the app and test it
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ env.API }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          force-avd-creation: false
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: node scripts/android-emulator-check.mjs android/app/build/outputs/apk/debug/app-debug.apk android-emulator
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: olimpo-android-emulator
+          path: |
+            android-emulator/
+            gradle-build.log
+          retention-days: 30
+          if-no-files-found: warn
