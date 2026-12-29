@@ -20,6 +20,14 @@ O Capacitor empacota o site dentro do app, então ele abre sem internet e guarda
 - **Workflow `.github/workflows/android.yml`:** roda manualmente e em PRs que mexem no Android. Ele gera o AAB **sem assinatura** e sem segredos, confere que o pacote não está assinado e o guarda como artefato por 14 dias. Esse AAB não pode ser enviado à Play.
 - **Testes estáticos:** `tests/android-project.test.ts` confere o ID, o nível de API, as permissões e os ícones sem compilar Android.
 
+## Idiomas e ficha da loja
+
+- **App:** português, inglês e espanhol, com o idioma do aparelho na primeira visita e um seletor no cabeçalho (detalhes em `docs/IDIOMAS.md`).
+- **Textos da ficha:** `android/fastlane/metadata/android/{pt-BR,en-US,es-419}/`, com título, descrição curta, descrição completa e novidades da versão 1. Estão no formato do fastlane, mas hoje são copiados à mão para o Play Console.
+- **Imagens:** o workflow **Imagens da Play Store** (`.github/workflows/store-assets.yml`) gera, no GitHub, nos três idiomas e com dados fictícios: o ícone 512 × 512, o gráfico de recursos 1024 × 500 e 5 capturas de celular 1080 × 1920. Elas ficam como artefato `olimpo-play-store-images`, sem commit e sem envio à loja.
+- **Espanhol:** a ficha usa `es-419` (América Latina). Para a Espanha, copie a pasta como `es-ES`.
+- **Textos legais em inglês e espanhol:** `docs/legal/en/` e `docs/legal/es/` são traduções de rascunho **sem revisão** e precisam de revisão humana.
+
 ## O que falta antes de publicar
 
 ### Só o proprietário pode fazer

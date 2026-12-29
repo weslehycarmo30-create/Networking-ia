@@ -1,0 +1,54 @@
+name: Imagens da Play Store
+
+# OLIMPO-106: builds the site and takes the Play Store images in pt-BR, en-US and es-419
+# (icon, feature graphic, phone screenshots) with the runner's Chrome and the demo's fictional
+# data. Nothing is published and no secret is used: the images are an artifact to review and
+# upload by hand in Play Console, next to android/fastlane/metadata/android.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'src/**'
+      - 'android/fastlane/**'
+      - 'scripts/store-assets.mjs'
+      - 'scripts/serve-dist.mjs'
+      - '.github/workflows/store-assets.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: store-assets-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  images:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Take the store images
+        run: |
+          node scripts/serve-dist.mjs dist 4173 &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:4173/Networking-ia/ > /dev/null && break; sleep 1; done
+          CHROME_PATH="$(command -v google-chrome || command -v chromium)" node scripts/store-assets.mjs --base http://127.0.0.1:4173/Networking-ia/ --out store-assets
+      - name: Check the images
+        run: |
+          for lang in pt-BR en-US es-419; do
+            for f in icon featureGraphic phoneScreenshots/1 phoneScreenshots/2 phoneScreenshots/3 phoneScreenshots/4 phoneScreenshots/5; do
+              test -s "store-assets/$lang/images/$f.png" || { echo "missing $lang/$f.png"; exit 1; }
+            done
+          done
+          file store-assets/*/images/icon.png store-assets/*/images/featureGraphic.png store-assets/pt-BR/images/phoneScreenshots/1.png
+      - uses: actions/upload-artifact@v7
+        with:
+          name: olimpo-play-store-images
+          path: store-assets
+          retention-days: 30
+          if-no-files-found: error

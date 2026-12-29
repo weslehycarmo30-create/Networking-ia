@@ -1,0 +1,26 @@
+O OLIMPO é uma praça digital inspirada na mitologia grega, com mármore, bronze e tecnologia, para quem cria, aprende e quer encontrar pessoas.
+
+ESTA VERSÃO É UMA DEMONSTRAÇÃO
+• As pessoas, conversas, encontros e convites são fictícios.
+• Não há conta, login nem servidor: tudo o que você faz fica só no seu aparelho.
+• Nenhuma mensagem é enviada a pessoas reais.
+
+O QUE VOCÊ PODE EXPERIMENTAR
+• Seis territórios temáticos: inteligência artificial, desenvolvimento e SaaS, networking, dúvidas, conversa livre e lazer.
+• Mapa 2D e uma praça em 3D opcional.
+• Salas de conversa com respostas, reações, edição e mensagens salvas.
+• Descoberta de membros por nome, apresentação ou interesse, com convites de conexão simulados.
+• Encontros da comunidade com inscrição local.
+• Notificações de demonstração com preferências.
+• Exportar e importar os seus dados locais em um arquivo.
+
+SEGURANÇA
+• Regras de uso aceitas antes da primeira conversa.
+• Sinalizar mensagens e perfis, bloquear pessoas e enviar feedback dentro do app.
+• Nesta demonstração, denúncias e feedback ficam só no aparelho e ninguém os recebe; o app avisa isso com clareza.
+
+IDIOMAS
+Português, inglês e espanhol. O app usa o idioma do aparelho e você pode trocar no cabeçalho.
+
+PRIVACIDADE
+O app não pede nome, e-mail, localização, fotos nem contatos, não mostra anúncios e não usa rastreamento.

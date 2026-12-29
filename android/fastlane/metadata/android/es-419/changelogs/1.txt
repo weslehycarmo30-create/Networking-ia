@@ -1,0 +1,1 @@
+Primera versión de demostración: plaza con seis territorios, salas ficticias, reglas de uso, bloqueo y la app en portugués, inglés y español.
