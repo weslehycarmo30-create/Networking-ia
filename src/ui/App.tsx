@@ -12,6 +12,7 @@ import { backAction, navigateToTerritory, type NavigationState } from '../naviga
 import ProfilePicker from './ProfilePicker'
 import MemberDiscovery, { type MemberDiscoveryFilters } from './MemberDiscovery'
 import ReportDialog from './ReportDialog'
+import { focusAfterRulesAccepted, hasCoarsePointer } from './rules-focus'
 import CommunityEvents from './CommunityEvents'
 import ConversationSuggestions from './ConversationSuggestions'
 import MessageReactionControls from './MessageReactionControls'
@@ -430,7 +431,11 @@ export default function App() {
     services.safety.acceptRules()
     refreshServices()
     showFeedback(t('Regras aceitas. Você já pode conversar.'))
-    window.requestAnimationFrame(() => messageInput.current?.focus())
+    window.requestAnimationFrame(() => {
+      if (focusAfterRulesAccepted(hasCoarsePointer()) === 'message') { messageInput.current?.focus(); return }
+      const heading = document.querySelector<HTMLElement>('.room-heading h1')
+      if (heading) { heading.tabIndex = -1; heading.focus({ preventScroll: true }) }
+    })
   }
 
   function submitDemoReport(reason: ReportReason, note: string) {

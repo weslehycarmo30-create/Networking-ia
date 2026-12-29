@@ -2,7 +2,10 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { deflateSync } from 'node:zlib'
-import { backAction } from '../src/navigation/routes'
+import { backAction, navigateToTerritory } from '../src/navigation/routes'
+import { createDemoServices } from '../src/services/demo'
+import { focusAfterRulesAccepted } from '../src/ui/rules-focus'
+import { installMemoryStorage } from './memory-storage'
 import { colorStats, decodePng, isSingleColor } from '../scripts/png-colors.mjs'
 
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')
@@ -91,4 +94,32 @@ test('the emulator workflow builds a debug APK with a throwaway key and tests on
 test('the committed app config keeps WebView inspection off; only the CI test build turns it on', () => {
   const config = JSON.parse(read('capacitor.config.json'))
   assert.equal(config.android.webContentsDebuggingEnabled, false)
+})
+
+test('touch path: accept the rules, enter the room, one back press returns to the plaza', () => {
+  installMemoryStorage()
+  const services = createDemoServices()
+  const room = services.rooms.getRoom('athena')
+  assert.ok(room)
+  const nav = navigateToTerritory(room)
+  services.participants.joinRoom(room.id)
+  services.safety.acceptRules()
+  assert.equal(services.safety.hasAcceptedRules(), true)
+  // On a touch screen the message field is not focused, so no keyboard eats the first back press.
+  assert.equal(focusAfterRulesAccepted(true), 'heading')
+  assert.equal(focusAfterRulesAccepted(false), 'message')
+  assert.equal(backAction(nav.screen), 'city')
+  // Accepting again on reopening is not needed: the acceptance is stored.
+  assert.equal(createDemoServices().safety.hasAcceptedRules(), true)
+  const app = read('src/ui/App.tsx')
+  const accept = app.slice(app.indexOf('function acceptCommunityRules'), app.indexOf('function submitDemoReport'))
+  assert.match(accept, /focusAfterRulesAccepted\(hasCoarsePointer\(\)\)/)
+  assert.doesNotMatch(accept, /requestAnimationFrame\(\(\) => messageInput\.current\?\.focus\(\)\)/)
+})
+
+test('the history search button keeps its own size inside the chat header', () => {
+  const css = read('src/ui/styles.css')
+  // `.chat-top button` (20 px icon buttons) is more specific than `.message-search-toggle` alone.
+  assert.match(css, /\.chat-top button\{[^}]*font-size:20px/)
+  assert.match(css, /\.chat-top \.message-search-toggle,\.message-search-toggle,\.message-search-controls button\{[^}]*font-size:11px/)
 })

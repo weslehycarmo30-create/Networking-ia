@@ -125,7 +125,8 @@ async function open() { sh(`am start -W -n ${ACTIVITY}`); await connect() }
 function close() { page?.close(); page = undefined; sh(`am force-stop ${APP}`) }
 
 const room = () => tr('Entrar em {name}, território de {domain}. {count} participantes fictícios.').split('{name}')[0] + tr('Templo de Atena')
-const cityHeading = () => see(tr('Praça Central'))
+// Only the plaza has this page; "Praça Central" alone also names a button on every screen.
+const cityHeading = () => see('.city-page')
 /** From the first screen to the Central Plaza. The avatar step may be skipped once one is saved. */
 async function toPlaza() {
   await tap(tr('Explorar a demonstração'))
@@ -135,7 +136,11 @@ async function toPlaza() {
 }
 async function enterRoom() {
   await tap(room())
-  await tapIfShown(tr('Li e aceito as regras'), 8)
+  if (await tapIfShown(tr('Li e aceito as regras'), 8)) {
+    await delay(1500)
+    // Focus on the message field would open the keyboard, and the next back would only close it.
+    assert.ok(!keyboardShown(), 'o teclado abriu sozinho ao aceitar as regras')
+  }
   await see('#message')
 }
 
