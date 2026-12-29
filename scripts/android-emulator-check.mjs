@@ -193,7 +193,8 @@ await step('navegação principal com o botão voltar do Android', async () => {
   await cityHeading(); await see('#city-discovery-link')
   await tap('#city-discovery-link'); await see('.discovery-page'); await shot('05-descobrir')
   await back(); assert.ok(inFront(), 'o voltar fechou o app na busca de membros'); await see('#city-discovery-link')
-  await tap('.profile-chip'); await see('.safety-center'); await shot('06-perfil')
+  // On a phone the profile chip is hidden (styles.css); the header's "Perfil" button is the way in.
+  await tap(tr('Meu perfil')); await see('.safety-center'); await shot('06-perfil')
   await back(); assert.ok(inFront(), 'o voltar fechou o app no perfil'); await see('#city-discovery-link')
   await back(); assert.ok(!inFront(), 'na Praça, o voltar deveria devolver ao Android')
 })
