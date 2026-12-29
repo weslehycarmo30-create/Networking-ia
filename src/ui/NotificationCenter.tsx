@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { CommunityEvent, DemoNotification, NotificationPreferences, Profile } from '../domain/models'
 import type { NotificationService } from '../services/contracts'
 import type { DemoPersistenceStatus } from '../services/demo-storage'
+import { t } from '../i18n/index'
 
 type NotificationCenterProps = {
   service: NotificationService
@@ -15,7 +16,7 @@ type NotificationCenterProps = {
 }
 
 function notificationTitle(notification: DemoNotification) {
-  return notification.kind === 'connection_invite' ? 'Convite fictício de conexão' : 'Atualização local de inscrição'
+  return notification.kind === 'connection_invite' ? t('Convite fictício de conexão') : t('Atualização local de inscrição')
 }
 
 export default function NotificationCenter({ service, profiles, events, getPersistenceStatus, onChange, onFeedback, onOpenProfile, onOpenEvent }: NotificationCenterProps) {
@@ -26,7 +27,7 @@ export default function NotificationCenter({ service, profiles, events, getPersi
   const notifications = service.list()
   const unreadCount = service.unreadCount()
   const preferences = service.getPreferences()
-  const unreadLabel = unreadCount === 1 ? 'não lida' : 'não lidas'
+  const unreadLabel = unreadCount === 1 ? t('não lida') : t('não lidas')
 
   function closePanel() {
     setOpen(false)
@@ -53,11 +54,11 @@ export default function NotificationCenter({ service, profiles, events, getPersi
     try {
       service.setPreference(key, enabled)
       onChange()
-      const category = key === 'connectionInvites' ? 'convites de conexão' : 'atividade de encontros'
-      const action = enabled ? `Avisos locais de ${category} ativados` : `Opt-out de ${category} aplicado; avisos existentes foram removidos e novos avisos locais serão omitidos`
-      onFeedback(getPersistenceStatus().persistent ? `${action} nesta demonstração.` : `${action} apenas nesta sessão, pois o armazenamento local está indisponível.`)
+      const category = key === 'connectionInvites' ? t('convites de conexão') : t('atividade de encontros')
+      const action = enabled ? t('Avisos locais de {category} ativados', { category: category }) : t('Opt-out de {category} aplicado; avisos existentes foram removidos e novos avisos locais serão omitidos', { category: category })
+      onFeedback(getPersistenceStatus().persistent ? t('{action} nesta demonstração.', { action: action }) : t('{action} apenas nesta sessão, pois o armazenamento local está indisponível.', { action: action }))
     } catch (error) {
-      onFeedback(error instanceof Error ? error.message : 'Não foi possível atualizar esta preferência demonstrativa.', 'error')
+      onFeedback(error instanceof Error ? error.message : t('Não foi possível atualizar esta preferência demonstrativa.'), 'error')
     }
   }
 
@@ -77,9 +78,9 @@ export default function NotificationCenter({ service, profiles, events, getPersi
       service.markAsRead(notificationId)
       onChange()
       if (trigger) keepFocusInPanel(trigger)
-      if (!getPersistenceStatus().persistent) onFeedback('Leitura mantida somente nesta sessão porque o armazenamento local está indisponível.', 'warning')
+      if (!getPersistenceStatus().persistent) onFeedback(t('Leitura mantida somente nesta sessão porque o armazenamento local está indisponível.'), 'warning')
     } catch (error) {
-      onFeedback(error instanceof Error ? error.message : 'Não foi possível atualizar esta notificação demonstrativa.', 'error')
+      onFeedback(error instanceof Error ? error.message : t('Não foi possível atualizar esta notificação demonstrativa.'), 'error')
     }
   }
 
@@ -88,9 +89,9 @@ export default function NotificationCenter({ service, profiles, events, getPersi
       const count = service.markAllAsRead()
       onChange()
       keepFocusInPanel(trigger)
-      if (count > 0) onFeedback(`${count} notificação${count === 1 ? '' : 'ões'} demonstrativa${count === 1 ? '' : 's'} marcada${count === 1 ? '' : 's'} como lida${count === 1 ? '' : 's'}.`)
+      if (count > 0) onFeedback(count === 1 ? t('1 notificação demonstrativa marcada como lida.') : t('{count} notificações demonstrativas marcadas como lidas.', { count }))
     } catch (error) {
-      onFeedback(error instanceof Error ? error.message : 'Não foi possível atualizar as notificações demonstrativas.', 'error')
+      onFeedback(error instanceof Error ? error.message : t('Não foi possível atualizar as notificações demonstrativas.'), 'error')
     }
   }
 
@@ -109,40 +110,40 @@ export default function NotificationCenter({ service, profiles, events, getPersi
   function describe(notification: DemoNotification) {
     if (notification.kind === 'connection_invite') {
       const profile = profiles.find((item) => item.id === notification.profileId)
-      return profile ? `${profile.displayName} enviou um convite de exemplo para o seu perfil.` : 'Há um convite de conexão fictício nesta demonstração.'
+      return profile ? t('{displayName} enviou um convite de exemplo para o seu perfil.', { displayName: profile.displayName }) : t('Há um convite de conexão fictício nesta demonstração.')
     }
     const event = events.find((item) => item.id === notification.eventId)
     const eventTitle = event?.title ?? 'encontro demonstrativo'
     return notification.action === 'registered'
-      ? `Sua inscrição local em “${eventTitle}” foi atualizada.`
-      : `O cancelamento local da inscrição em “${eventTitle}” foi atualizado.`
+      ? t('Sua inscrição local em “{eventTitle}” foi atualizada.', { eventTitle: eventTitle })
+      : t('O cancelamento local da inscrição em “{eventTitle}” foi atualizado.', { eventTitle: eventTitle })
   }
 
   return <div className="notification-center">
-    <button ref={triggerRef} type="button" className="notification-trigger" aria-label={`Notificações demonstrativas${unreadCount ? `, ${unreadCount} ${unreadLabel}` : ''}`} aria-expanded={open} aria-controls={open ? 'notification-panel' : undefined} onClick={togglePanel}>
-      <span aria-hidden="true">♢</span><span className="notification-trigger-label">Notificações</span>{unreadCount > 0 && <><span className="notification-count" aria-hidden="true">{unreadCount > 99 ? '99+' : unreadCount}</span><span className="sr-only">{unreadCount} {unreadCount === 1 ? 'notificação não lida' : 'notificações não lidas'}</span></>}
+    <button ref={triggerRef} type="button" className="notification-trigger" aria-label={unreadCount ? t('Notificações demonstrativas, {count} {unread}', { count: unreadCount, unread: unreadLabel }) : t('Notificações demonstrativas')} aria-expanded={open} aria-controls={open ? 'notification-panel' : undefined} onClick={togglePanel}>
+      <span aria-hidden="true">♢</span><span className="notification-trigger-label">{t('Notificações')}</span>{unreadCount > 0 && <><span className="notification-count" aria-hidden="true">{unreadCount > 99 ? '99+' : unreadCount}</span><span className="sr-only">{unreadCount} {unreadCount === 1 ? t('notificação não lida') : t('notificações não lidas')}</span></>}
     </button>
-    {open && <section className="notification-panel" id="notification-panel" aria-label="Central de notificações demonstrativas">
-      <div className="notification-panel-heading"><div><b>Notificações</b><small>{unreadCount} {unreadLabel} · {notifications.length} no total</small></div><button type="button" ref={closeRef} className="notification-close" onClick={closePanel} aria-label="Fechar notificações">×</button></div>
-      <p className="notification-local-notice">Demonstração local: itens fictícios do estado deste navegador. Nenhum aviso chega de outros usuários ou servidores.</p>
-      <button type="button" className="notification-settings-trigger" aria-expanded={preferencesOpen} aria-controls={preferencesOpen ? 'notification-preferences' : undefined} onClick={() => setPreferencesOpen((value) => !value)}>{preferencesOpen ? 'Ocultar preferências locais' : 'Preferências locais'}</button>
+    {open && <section className="notification-panel" id="notification-panel" aria-label={t('Central de notificações demonstrativas')}>
+      <div className="notification-panel-heading"><div><b>{t('Notificações')}</b><small>{unreadCount} {unreadLabel} · {t('{count} no total', { count: notifications.length })}</small></div><button type="button" ref={closeRef} className="notification-close" onClick={closePanel} aria-label={t('Fechar notificações')}>×</button></div>
+      <p className="notification-local-notice">{t('Demonstração local: itens fictícios do estado deste navegador. Nenhum aviso chega de outros usuários ou servidores.')}</p>
+      <button type="button" className="notification-settings-trigger" aria-expanded={preferencesOpen} aria-controls={preferencesOpen ? 'notification-preferences' : undefined} onClick={() => setPreferencesOpen((value) => !value)}>{preferencesOpen ? t('Ocultar preferências locais') : t('Preferências locais')}</button>
       {preferencesOpen && <fieldset className="notification-preferences" id="notification-preferences">
-        <legend>Avisos nesta demonstração</legend>
-        <p>Desativar uma categoria remove os avisos locais existentes dela e impede novos registros dessa categoria. Isso não altera comunicações reais.</p>
-        <label><input type="checkbox" checked={preferences.connectionInvites} onChange={(event) => setPreference('connectionInvites', event.target.checked)} /> Convites fictícios de conexão</label>
-        <label><input type="checkbox" checked={preferences.eventActivity} onChange={(event) => setPreference('eventActivity', event.target.checked)} /> Atividade local de encontros</label>
+        <legend>{t('Avisos nesta demonstração')}</legend>
+        <p>{t('Desativar uma categoria remove os avisos locais existentes dela e impede novos registros dessa categoria. Isso não altera comunicações reais.')}</p>
+        <label><input type="checkbox" checked={preferences.connectionInvites} onChange={(event) => setPreference('connectionInvites', event.target.checked)} />{' '}{t('Convites fictícios de conexão')}</label>
+        <label><input type="checkbox" checked={preferences.eventActivity} onChange={(event) => setPreference('eventActivity', event.target.checked)} />{' '}{t('Atividade local de encontros')}</label>
       </fieldset>}
-      <button type="button" className="notification-read-all" onClick={(event) => markAllRead(event.currentTarget)} disabled={unreadCount === 0}>Marcar todas como lidas</button>
-      {notifications.length === 0 ? <div className="notification-empty"><div role="status"><span className="empty-state-mark" aria-hidden="true">✧</span><b>Nenhuma notificação demonstrativa</b><p>Nenhum aviso local foi gerado ainda. Um convite fictício ou uma inscrição em encontro pode criar avisos de exemplo aqui.</p></div>{events[0] && <button type="button" className="notification-destination" onClick={() => onOpenEvent(events[0].id)}>Explorar encontros demonstrativos</button>}</div> : <ul className="notification-list">
+      <button type="button" className="notification-read-all" onClick={(event) => markAllRead(event.currentTarget)} disabled={unreadCount === 0}>{t('Marcar todas como lidas')}</button>
+      {notifications.length === 0 ? <div className="notification-empty"><div role="status"><span className="empty-state-mark" aria-hidden="true">✧</span><b>{t('Nenhuma notificação demonstrativa')}</b><p>{t('Nenhum aviso local foi gerado ainda. Um convite fictício ou uma inscrição em encontro pode criar avisos de exemplo aqui.')}</p></div>{events[0] && <button type="button" className="notification-destination" onClick={() => onOpenEvent(events[0].id)}>{t('Explorar encontros demonstrativos')}</button>}</div> : <ul className="notification-list">
         {notifications.map((notification) => {
           const relatedEvent = notification.kind === 'event_registration' ? events.find((event) => event.id === notification.eventId) : undefined
           const relatedProfile = notification.kind === 'connection_invite' ? profiles.find((profile) => profile.id === notification.profileId) : undefined
           const hasDestination = notification.kind === 'connection_invite' ? Boolean(relatedProfile) : Boolean(relatedEvent)
           return <li className={`notification-item ${notification.readAt ? 'read' : 'unread'}`} key={notification.id}>
-            <div className="notification-item-heading"><b>{notificationTitle(notification)}</b><span className="notification-state">{notification.readAt ? 'Lida' : 'Não lida'}</span></div>
+            <div className="notification-item-heading"><b>{notificationTitle(notification)}</b><span className="notification-state">{notification.readAt ? t('Lida') : t('Não lida')}</span></div>
             <p>{describe(notification)}</p>
-            {hasDestination && <button type="button" className="notification-destination" onClick={() => openDestination(notification)}>{notification.kind === 'connection_invite' ? `Abrir perfil de ${relatedProfile?.displayName}` : `Abrir encontro: ${relatedEvent?.title}`}</button>}
-            {!notification.readAt && <button type="button" className="notification-mark-read" onClick={(event) => markRead(notification.id, event.currentTarget)} aria-label={`Marcar como lida: ${describe(notification)}`}>Marcar como lida</button>}
+            {hasDestination && <button type="button" className="notification-destination" onClick={() => openDestination(notification)}>{notification.kind === 'connection_invite' ? t('Abrir perfil de {displayName}', { displayName: relatedProfile?.displayName ?? '' }) : t('Abrir encontro: {title}', { title: relatedEvent?.title ?? '' })}</button>}
+            {!notification.readAt && <button type="button" className="notification-mark-read" onClick={(event) => markRead(notification.id, event.currentTarget)} aria-label={t('Marcar como lida: {value}', { value: describe(notification) })}>{t('Marcar como lida')}</button>}
           </li>
         })}
       </ul>}
