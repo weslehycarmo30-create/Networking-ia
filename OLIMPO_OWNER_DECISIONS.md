@@ -1,10 +1,10 @@
 # OLIMPO — decisões pendentes do proprietário
 
-**Versão:** 1.0 · **Data:** 24/10/2026 · **Estado geral:** nenhuma recomendação abaixo foi aprovada. As opções são pontos de decisão, não requisitos definidos.
+**Versão:** 1.0 · **Data:** 24/10/2026 · **Estado geral:** D-01, D-02 e D-05 aprovadas em 29/12/2026. As demais continuam pendentes.
 
 Este documento organiza bloqueios que aparecem no [backlog do MVP](OLIMPO_MVP_BACKLOG.md), na [especificação do produto](OLIMPO_PRODUCT_SPEC.md), no [modelo de dados](OLIMPO_DATA_MODEL.md), na [arquitetura 2D/3D](OLIMPO_2D_3D_ARCHITECTURE.md), em [segurança e privacidade](OLIMPO_SECURITY.md) e no [plano de fase 2](OLIMPO_PHASE_2_PLAN.md). O protótipo atual continua local, demonstrativo e baseado em dados fictícios.
 
-> **Recomendações prontas para aprovar (14/12/2026):** D-01, D-02 e D-05 estão explicadas em linguagem simples, com opção recomendada, alternativas, riscos e impacto no código, em [docs/DECISOES_D01_D02_D05.md](docs/DECISOES_D01_D02_D05.md). O estado de cada uma continua **AGUARDANDO APROVAÇÃO DO PROPRIETÁRIO** até a resposta.
+> **Recomendações prontas para aprovar (14/12/2026):** D-01, D-02 e D-05 estão explicadas em linguagem simples, com opção recomendada, alternativas, riscos e impacto no código, em [docs/DECISOES_D01_D02_D05.md](docs/DECISOES_D01_D02_D05.md). As três foram **APROVADAS** pelo proprietário em 29/12/2026, na opção A daquele documento.
 
 ## Decisões que requerem aprovação
 
@@ -15,7 +15,7 @@ Este documento organiza bloqueios que aparecem no [backlog do MVP](OLIMPO_MVP_BA
 - **Recomendação inicial:** começar com piloto fechado para adultos, centrado no público pretendido já descrito (criadores de SaaS, desenvolvedores e pessoas que constroem com IA), e publicar regras simples antes de convidar participantes. Confirmar elegibilidade e linguagem com responsáveis por produto e privacidade.
 - **Impacto:** (a) reduz exposição e escopo de operação, mas limita acesso; (b) aumenta obrigações de proteção e operação; (c) amplia alcance e também abuso, suporte e custo de moderação.
 - **Bloqueia:** backend de membership/políticas: parcialmente; beta fechado: sim; lançamento público: sim.
-- **Estado:** AGUARDANDO APROVAÇÃO DO PROPRIETÁRIO.
+- **Estado:** APROVADA em 29/12/2026 pelo proprietário, opção A de [docs/DECISOES_D01_D02_D05.md](docs/DECISOES_D01_D02_D05.md): piloto fechado, só adultos, por código de convite, com regras aceitas na entrada. Criar o projeto no Supabase continua dependendo de uma autorização separada.
 
 ### D-02 — espaços públicos/privados e visibilidade de perfil
 
@@ -24,7 +24,7 @@ Este documento organiza bloqueios que aparecem no [backlog do MVP](OLIMPO_MVP_BA
 - **Recomendação inicial:** limitar o piloto a salas públicas de acesso restrito por convite, mostrar somente campos de perfil necessários à descoberta e adiar salas privadas até haver autorização por membership.
 - **Impacto:** (a) reduz complexidade, mas expõe campos publicados a todos os membros; (b) exige controles por campo e sala, suporte e revisão de acesso; (c) reduz exposição, mas ainda exige controle confiável de membership.
 - **Bloqueia:** esquema e autorização de backend: sim; beta fechado: sim, para escopo e acesso; lançamento público: sim.
-- **Estado:** AGUARDANDO APROVAÇÃO DO PROPRIETÁRIO.
+- **Estado:** APROVADA em 29/12/2026 pelo proprietário, opção A de [docs/DECISOES_D01_D02_D05.md](docs/DECISOES_D01_D02_D05.md): salas, mensagens e perfil básico visíveis só para membros; sem salas nem mensagens privadas no piloto. Criar o projeto no Supabase continua dependendo de uma autorização separada.
 
 ### D-03 — retenção, exportação e exclusão
 
@@ -51,7 +51,7 @@ Este documento organiza bloqueios que aparecem no [backlog do MVP](OLIMPO_MVP_BA
 - **Recomendação inicial:** comparar opções após aprovar público, visibilidade e retenção; definir participante, moderador e administrador somente com permissões mínimas documentadas. Para qualquer opção, especificar regras por operação para ler/escrever perfil, mensagem, conexão, denúncia e presença; revisar negações e acesso entre salas antes de piloto.
 - **Impacto:** serviço gerenciado pode reduzir trabalho de operação, mas cria custo e dependência; implementação própria exige equipe e resposta de segurança; adiar não permite contas, dados compartilhados ou beta autenticado. RLS sem modelo aprovado não define autorização por si só.
 - **Bloqueia:** backend, identidade, membership e RLS: sim; beta fechado autenticado: sim; lançamento público: sim.
-- **Estado:** AGUARDANDO APROVAÇÃO DO PROPRIETÁRIO.
+- **Estado:** APROVADA em 29/12/2026 pelo proprietário, opção A de [docs/DECISOES_D01_D02_D05.md](docs/DECISOES_D01_D02_D05.md): login por link no e-mail com Supabase; papéis participante, moderador e administrador. Criar o projeto no Supabase continua dependendo de uma autorização separada.
 
 ### D-06 — canais, consentimento e orçamento de notificações
 

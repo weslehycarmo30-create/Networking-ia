@@ -1,6 +1,6 @@
 # Decisões D-01, D-02 e D-05: recomendações para aprovar
 
-**Data:** 14/12/2026 · **Estado:** AGUARDANDO APROVAÇÃO DO PROPRIETÁRIO (nada aqui foi decidido ainda).
+**Data:** 14/12/2026 · **Estado:** as três APROVADAS pelo proprietário em 29/12/2026, na opção recomendada (A). Andamento em [SERVIDOR.md](SERVIDOR.md).
 
 Estas três decisões travam o primeiro piloto com pessoas reais. As outras decisões
 (retenção, moderação, notificações, métricas e 3D) continuam em

@@ -2,7 +2,9 @@
 
 Hoje o OLIMPO é uma demonstração que roda só no navegador: não há servidor, banco, contas nem bloqueio de pessoas. As permissões e a proteção contra perda de dados existem no adaptador local e têm testes (`tests/permissions.test.ts`, `tests/two-tabs-race.test.ts`), mas precisam ser refeitas no servidor quando ele existir.
 
-## Decisões do proprietário (uma linha cada)
+## Decisões do proprietário (aprovadas em 29/12/2026)
+
+O banco com essas regras está escrito e testado, ainda sem aplicar: [SERVIDOR.md](SERVIDOR.md).
 
 - **D-01 — quem participa:** recomendo piloto fechado, só para adultos, com entrada por código de convite.
 - **D-02 — o que fica visível:** recomendo conteúdo visível só para membros logados, perfil básico e nenhuma sala privada no piloto.
