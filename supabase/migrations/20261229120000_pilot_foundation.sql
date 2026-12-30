@@ -137,6 +137,16 @@ create table public.reports (
 );
 create index reports_open_idx on public.reports (created_at) where status = 'open';
 
+-- What was reported, as it was at that moment: editing or removing it later does not change this copy.
+-- Its own table, because who reported reads their report but must not read this. It goes away with the
+-- author's or the reporter's account; how long to keep it otherwise is decision D-03 (docs/SERVIDOR.md).
+create table public.report_evidence (
+  report_id uuid primary key references public.reports (id) on delete cascade,
+  author_id uuid not null references public.profiles (id) on delete cascade,
+  content text not null
+);
+create index report_evidence_author_idx on public.report_evidence (author_id);
+
 -- What the staff did, and the text a moderator removed. Only the staff can read it.
 create table public.moderation_log (
   id uuid primary key default gen_random_uuid(),
@@ -341,16 +351,21 @@ language plpgsql security definer set search_path = '' as $$
 declare
   me uuid := private.require_role(array['participant', 'moderator', 'admin']);
   created uuid;
+  author uuid;
+  copy text;
 begin
-  if not (case target_type
-    when 'message' then exists (select 1 from public.messages m where m.id = submit_report.target_id and m.author_id <> me)
-    when 'profile' then submit_report.target_id <> me and exists (select 1 from public.profiles p where p.id = submit_report.target_id)
-    else false end) then
+  if target_type = 'message' then
+    select m.author_id, m.body into author, copy from public.messages m where m.id = submit_report.target_id;
+  elsif target_type = 'profile' then
+    select p.id, p.display_name || E'\n' || p.bio into author, copy from public.profiles p where p.id = submit_report.target_id;
+  end if;
+  if author is null or author = me then
     raise exception 'OLIMPO_INVALID_REPORT' using errcode = '22023';
   end if;
   insert into public.reports (reporter_id, target_type, target_id, reason, note)
   values (me, submit_report.target_type, submit_report.target_id, submit_report.reason, nullif(btrim(submit_report.note), ''))
   returning id into created;
+  insert into public.report_evidence (report_id, author_id, content) values (created, author, copy);
   return created;
 end $$;
 
@@ -419,10 +434,11 @@ language sql security invoker set search_path = '' as $$ select private.set_role
 
 revoke all on public.rooms, public.profiles, public.memberships, public.invite_codes, public.messages,
   public.message_reactions, public.saved_messages, public.connections, public.blocks, public.reports,
-  public.moderation_log from public, anon, authenticated;
+  public.report_evidence, public.moderation_log from public, anon, authenticated;
 
 grant select on public.rooms, public.profiles, public.memberships, public.messages, public.message_reactions,
-  public.saved_messages, public.connections, public.blocks, public.reports, public.moderation_log to authenticated;
+  public.saved_messages, public.connections, public.blocks, public.reports, public.report_evidence,
+  public.moderation_log to authenticated;
 -- Everything about an invite but its hash.
 grant select (id, role, created_by, created_at, expires_at, used_by, used_at) on public.invite_codes to authenticated;
 grant update (display_name, avatar_id, bio, interests, territory_affinities) on public.profiles to authenticated;
@@ -466,6 +482,7 @@ alter table public.saved_messages enable row level security;
 alter table public.connections enable row level security;
 alter table public.blocks enable row level security;
 alter table public.reports enable row level security;
+alter table public.report_evidence enable row level security;
 alter table public.moderation_log enable row level security;
 
 create policy "members read rooms" on public.rooms for select to authenticated
@@ -519,6 +536,9 @@ create policy "own blocks: remove" on public.blocks for delete to authenticated
 
 create policy "own reports, or staff" on public.reports for select to authenticated
   using ((reporter_id = (select auth.uid()) and (select private.is_member())) or (select private.is_staff()));
+
+create policy "only staff reads what was reported" on public.report_evidence for select to authenticated
+  using ((select private.is_staff()));
 
 create policy "staff reads the log" on public.moderation_log for select to authenticated
   using ((select private.is_staff()));

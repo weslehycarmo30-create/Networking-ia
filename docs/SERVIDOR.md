@@ -21,9 +21,17 @@ Também já estão no banco: bloqueio entre pessoas, denúncias, remoção de me
 2. Adaptador do app para o Supabase e telas de entrada, convite e saída. Os contratos de `src/services/contracts.ts` são síncronos e precisam passar a aceitar espera pela rede.
 3. Telas de moderação e de códigos de convite.
 4. Encontros, avisos e preferências no servidor.
-5. **D-03:** por quanto tempo guardar cada dado. O ponto mais sensível é `moderation_log`, que guarda o texto das mensagens removidas pela moderação, inclusive depois que o autor exclui a conta.
-6. **D-04:** quem responde às denúncias e em quanto tempo. Hoje, se o autor apagar uma mensagem denunciada antes da análise, o texto se perde; guardar uma cópia depende de D-03 e D-04.
+5. **D-03:** por quanto tempo guardar cada dado. Veja "Pontos que dependem da D-03".
+6. **D-04:** quem responde às denúncias e em quanto tempo.
 7. Antes de convidar alguém: política de privacidade refeita para um app com contas, regras publicadas e contato oficial.
+
+## Pontos que dependem da D-03
+
+O banco não apaga nada sozinho por prazo. Estes pontos esperam a decisão do proprietário:
+
+- **Cópia do que foi denunciado (`report_evidence`).** A denúncia guarda o autor e o texto da mensagem, ou o nome e a bio do perfil, como estavam na hora. Só a equipe lê; quem denunciou não. Editar ou remover o original não muda a cópia. **O prazo de guarda depende da D-03.** Até lá, a cópia fica enquanto existirem a denúncia e as contas de quem escreveu e de quem denunciou; se uma das duas contas for excluída, a cópia some junto. Se o autor apagar a mensagem **antes** da denúncia, a cópia sai vazia.
+- **Texto removido pela moderação (`moderation_log`).** Continua guardado para a equipe mesmo depois que o autor exclui a conta.
+- **Risco conhecido: suspensão contornável.** Uma pessoa suspensa pode excluir a conta e entrar de novo com outro convite, sem a equipe ser avisada. O direito de excluir a conta foi mantido. Impedir ou avisar exigiria guardar algum dado depois da exclusão, como um hash do e-mail, e isso é D-03. Até a decisão, a proteção é o convite: só o administrador cria códigos e deve saber para quem manda cada um.
 
 ## Primeiro administrador
 

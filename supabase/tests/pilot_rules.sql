@@ -37,7 +37,7 @@ declare
   mod uuid := '00000000-0000-4000-8000-000000000006';
   msg uuid := '00000000-0000-4000-9000-000000000001';
   msg2 uuid := '00000000-0000-4000-9000-000000000002';
-  code text; other text; conn text; rep text; tab text;
+  code text; other text; conn text; rep text; rep2 text; tab text;
   enter text := 'select public.redeem_invite(%L, %L, %L, ''explorer'', %L, 1)::text';
   write text := 'with x as (insert into public.messages (id, room_id, author_id, body) values (%L, %L, %L, %L) returning 1) select count(*) from x';
   denied text := 'ERR permission denied%';
@@ -80,7 +80,7 @@ begin
 
   -- D-02: logged in without an invite sees nothing.
   perform t.is('member writes', t.run(ana, format(write, msg, 'athena', ana, 'Olá, praça')), '1');
-  foreach tab in array array['rooms', 'profiles', 'memberships', 'messages', 'message_reactions', 'saved_messages', 'connections', 'blocks', 'reports', 'moderation_log'] loop
+  foreach tab in array array['rooms', 'profiles', 'memberships', 'messages', 'message_reactions', 'saved_messages', 'connections', 'blocks', 'reports', 'report_evidence', 'moderation_log'] loop
     perform t.is('no invite, sees no ' || tab, t.run(outsider, format('select count(*) from public.%I', tab)), '0');
   end loop;
   perform t.is('no invite, cannot write', t.run(outsider, format('insert into public.messages (room_id, author_id, body) values (''athena'', %L, ''oi'')', outsider)), 'ERR %');
@@ -134,14 +134,32 @@ begin
   -- Reports and staff.
   rep := t.run(bia, format('select public.submit_report(''message'', %L, ''spam'', ''nota'')', msg));
   perform t.is('bia reports', rep, '________-%');
+  rep2 := t.run(caio, format('select public.submit_report(''profile'', %L, ''scam'')', ana));
+  perform t.is('caio reports a profile', rep2, '________-%');
+  perform t.is('who reported reads the report', t.run(bia, 'select reason from public.reports'), 'spam');
+  perform t.is('but not the copy', t.run(bia, 'select count(*) from public.report_evidence'), '0');
+  perform t.is('nor does the author', t.run(ana, 'select count(*) from public.report_evidence'), '0');
+  perform t.is('nobody writes a copy', t.run(bia, format('insert into public.report_evidence values (%L, %L, ''x'')', rep, ana)), denied);
+  perform t.is('nobody changes a copy', t.run(ana, 'update public.report_evidence set content = ''x'''), denied);
+  perform t.is('nobody deletes a copy', t.run(ana, 'delete from public.report_evidence'), denied);
+  perform t.is('ana edits after the report', t.run(ana, format('select public.edit_message(%L, ''Outra coisa'')::text', msg)), '');
+  perform t.is('the copy survives the edit', t.run(admin, format('select content from public.report_evidence where report_id = %L', rep)), 'Editada');
+  -- The author removes a reported message on their own: the log has nothing, the copy does.
+  perform t.is('ana writes another', t.run(ana, format(write, msg2, 'athena', ana, 'Golpe')), '1');
+  other := t.run(bia, format('select public.submit_report(''message'', %L, ''scam'')', msg2));
+  perform t.is('ana removes it herself', t.run(ana, format('select public.remove_message(%L)::text', msg2)), '');
+  perform t.is('the copy survives the removal', t.run(admin, format('select content || '' '' || author_id from public.report_evidence where report_id = %L', other)), 'Golpe ' || ana);
+  perform t.is('ana changes her bio', t.run(ana, format('with x as (update public.profiles set bio = ''Nova'' where id = %L returning 1) select count(*) from x', ana)), '1');
+  perform t.is('the profile copy survives', t.run(admin, format('select content from public.report_evidence where report_id = %L', rep2)), E'Ana\nOi');
   perform t.is('nobody reports themselves', t.run(ana, format('select public.submit_report(''message'', %L, ''spam'')', msg)), 'ERR OLIMPO_INVALID_REPORT');
   perform t.is('ana does not see the report', t.run(ana, 'select count(*) from public.reports'), '0');
   perform t.is('participant closes no report', t.run(ana, format('select public.close_report(%L, ''dismissed'')', rep)), 'ERR OLIMPO_NOT_ALLOWED');
   perform t.is('admin names a moderator', t.run(admin, format('select public.set_role(%L, ''moderator'')::text', mod)), '');
-  perform t.is('moderator sees the report', t.run(mod, 'select count(*) from public.reports'), '1');
+  perform t.is('moderator sees the report', t.run(mod, 'select count(*) from public.reports'), '3');
+  perform t.is('and what was reported', t.run(mod, 'select count(*) from public.report_evidence'), '3');
   perform t.is('moderator removes the message', t.run(mod, format('select public.remove_message(%L)::text', msg)), '');
-  perform t.is('its text is gone for members', t.run(caio, 'select body from public.messages'), '');
-  perform t.is('and kept for the staff', t.run(mod, 'select detail from public.moderation_log where action = ''remove_message'''), 'Editada');
+  perform t.is('its text is gone for members', t.run(caio, format('select body from public.messages where id = %L', msg)), '');
+  perform t.is('and kept for the staff', t.run(mod, 'select detail from public.moderation_log where action = ''remove_message'''), 'Outra coisa');
   perform t.is('participants do not read the log', t.run(caio, 'select count(*) from public.moderation_log'), '0');
   perform t.is('no reaction on a removed message', t.run(caio, format('insert into public.message_reactions values (%L, %L, ''👍'')', msg, caio)), rls);
   perform t.is('moderator closes the report', t.run(mod, format('select public.close_report(%L, ''resolved'')::text', rep)), '');
@@ -165,6 +183,7 @@ begin
   perform t.is('caio leaves', t.run(caio, 'select public.delete_account()::text'), '');
   perform t.is('nothing of caio is left', (select (select count(*) from auth.users where id = caio) + (select count(*) from public.profiles where id = caio) + (select count(*) from public.messages where author_id = caio))::text, '0');
   perform t.is('a suspended person can leave too', t.run(ana, 'select public.delete_account()::text'), '');
+  perform t.is('her copies go with her account', (select count(*)::text from public.report_evidence), '0');
   perform t.is('and a used code stays used', (select count(*)::text from public.invite_codes where used_by is null and used_at is not null), '2');
   raise notice 'ALL RULES HOLD';
 end $test$;
