@@ -1,0 +1,26 @@
+.pilot-entry{width:min(100%,560px);margin:32px auto 48px;padding:28px;border:1px solid var(--line);border-radius:5px;background:#172329;font-size:15px;line-height:1.6}
+.pilot-entry h1{margin:0 0 10px;font-size:28px;line-height:1.2}
+.pilot-entry h1:focus{outline:none}
+.pilot-entry h2,.pilot-account h2{margin:0 0 8px;font-size:18px}
+.pilot-entry form>label:not(.pilot-check){display:block;margin:16px 0 6px;font-weight:600}
+.pilot-entry form>input{width:100%;min-height:46px;box-sizing:border-box;padding:10px 12px;border:1px solid #657376;border-radius:4px;background:#101820;color:#f0e8d9;font-size:16px;overflow-wrap:anywhere}
+.pilot-entry small{color:#b3beba;font-size:13px}
+.pilot-entry .primary-button{width:100%;justify-content:center;text-align:center;min-height:48px;margin-top:18px;font-size:15px}
+.pilot-entry p{overflow-wrap:anywhere}
+.pilot-entry button:disabled,.pilot-account button:disabled{opacity:.55;cursor:default}
+.pilot-error,.pilot-notice{margin:14px 0 0;padding:11px;border-left:3px solid #e6a766;background:rgba(230,167,102,.08);color:#ffe0ad;font-size:14px}
+.pilot-notice{border-color:var(--aqua);background:rgba(117,217,208,.08);color:#d5efeb}
+.pilot-avatars{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin:18px 0;padding:0;border:0}
+.pilot-avatars legend{margin-bottom:6px;font-weight:600}
+.pilot-avatars label{display:flex;align-items:center;gap:7px;min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:4px}
+.pilot-rules{margin:18px 0 12px;padding:14px;border:1px solid rgba(193,147,94,.38);border-radius:4px;font-size:14px}
+.pilot-rules p{margin:0}.pilot-rules ol{margin:8px 0 0;padding-left:20px}
+.pilot-details{margin-top:16px;font-size:14px}.pilot-details summary{min-height:44px;display:list-item;align-content:center;cursor:pointer}
+.pilot-check{display:flex;align-items:center;gap:10px;min-height:44px}
+.pilot-check input{flex:none;width:20px;height:20px}
+.pilot-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+.pilot-actions button{flex:1 1 170px;min-height:46px;padding:9px 13px;border:1px solid rgba(193,147,94,.4);border-radius:4px;background:#243238;color:#eadcc6;font-size:14px}
+.pilot-actions .pilot-danger{border-color:#d98a7a;color:#ffd0c4}
+.pilot-delete{margin-top:20px;padding-top:16px;border-top:1px solid var(--line)}
+.pilot-account{margin-top:20px;font-size:14px;line-height:1.6}
+@media(max-width:680px){.pilot-entry{margin-top:18px;padding:20px 16px}}

@@ -1,5 +1,6 @@
-import { defineConfig } from 'vite'
+import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
+import { readServerConfig } from './src/services/server-config'
 import { chunkFor } from './vite.chunks'
 
 // GitHub Pages serves this repository's site at /Networking-ia/. The dev server keeps '/'.
@@ -7,5 +8,7 @@ import { chunkFor } from './vite.chunks'
 export default defineConfig(({ command, mode }) => ({
   base: command === 'build' && mode !== 'android' ? '/Networking-ia/' : '/',
   plugins: [react()],
+  // OLIMPO-112: null in the demo, and then the build leaves the server code out (docs/SERVIDOR.md).
+  define: { __OLIMPO_SERVER__: JSON.stringify(readServerConfig(loadEnv(mode, '.', 'OLIMPO_'))) },
   build: { rollupOptions: { output: { manualChunks: chunkFor } } },
 }))
