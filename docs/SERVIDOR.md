@@ -19,11 +19,12 @@ Também já estão no banco: bloqueio entre pessoas, denúncias, remoção de me
 
 1. **Aplicar a migração** no projeto `olimpo-piloto` (precisa do "sim" do proprietário) e rodar a verificação de segurança do Supabase.
 2. **Envio de e-mail para convidados.** O e-mail embutido do Supabase só envia para membros da organização e no máximo 2 mensagens por hora. Convidar outras pessoas exige um serviço de e-mail próprio (SMTP). Veja "Entrada no app".
-3. Mensagens, conexões, denúncias, telas de moderação e de códigos de convite no servidor. Os contratos dessas partes em `src/services/contracts.ts` ainda são síncronos.
-4. Encontros, avisos e preferências no servidor.
-5. **D-03, o que resta:** exportação, prazo das mensagens e prazo dos outros dados de contas ativas.
-6. **D-04:** quem responde às denúncias e em quanto tempo.
-7. Antes de convidar alguém: política de privacidade refeita para um app com contas, regras publicadas e contato oficial.
+3. Telas da equipe: denúncias abertas com a cópia, remover mensagem de outra pessoa, suspender e criar convite. O banco já tem as funções.
+4. Conexões, mensagens salvas e busca de membros nas telas do piloto. As tabelas já existem.
+5. Encontros, avisos e preferências no servidor.
+6. **D-03, o que resta:** exportação, prazo das mensagens e prazo dos outros dados de contas ativas.
+7. **D-04:** quem responde às denúncias e em quanto tempo.
+8. Antes de convidar alguém: política de privacidade refeita para um app com contas, regras publicadas e contato oficial.
 
 ## O que fica depois que uma conta é excluída (D-03, parte aprovada)
 
@@ -64,9 +65,16 @@ O app já tem as telas de entrada por e-mail, convite, conta suspensa, saída e 
 
 - **Sem as variáveis**, a compilação é a demonstração, sem nenhum código do servidor. É assim que o site é publicado hoje.
 - **Só uma delas, endereço sem https ou chave secreta** interrompem a compilação. Tudo que vai no app é público.
-- **No piloto, só a conta usa o servidor.** Perfil, conversas e conexões ainda são os da demonstração, e o app avisa isso.
 - **O link do e-mail** só funciona no navegador em que foi pedido (PKCE). Um link aberto em outro navegador não entra, e o app explica.
 - **No Android**, o link não volta para o app: a entrada é pelo código digitado.
+
+### Salas, perfis, bloqueio e denúncia
+
+- **Telas próprias.** O piloto não usa as telas da demonstração, então nenhuma pessoa, contagem ou encontro fictício aparece junto de pessoas reais. O que ainda não foi ligado fica fora das telas, e a faixa do topo diz o que falta.
+- **Mensagens novas por consulta, não em tempo real.** A sala pergunta a cada 8 segundos só o que mudou (`messages.updated_at`), e só com a página visível. Sem mudanças, a resposta é quase vazia. A cada 5 minutos relê a sala, o que também retira mensagens de contas excluídas e percebe uma suspensão. Se o servidor não responde, espera cada vez mais, até 64 segundos. Tempo real exigiria uma conexão permanente por pessoa, com limite de conexões no plano gratuito, e mais código para reconectar. Se o piloto crescer, dá para trocar só essa parte.
+- **Texto digitado.** Fica no campo até o servidor confirmar e é guardado no aparelho por sala. Sobrevive a queda de internet e a sessão vencida. É apagado quando a pessoa sai ou exclui a conta. Repetir um envio que falhou não duplica a mensagem.
+- **Bloqueio.** Esconde mensagens, reações e citações da pessoa bloqueada na tela de quem bloqueou, e as salas só abrem depois que a lista de bloqueios chega. A pessoa bloqueada ainda pode ler o que o outro escreve, porque as salas são de todos os membros (D-02). O filtro é feito no app, não no banco.
+- **Denúncia.** O app nunca pede a cópia da denúncia, e o banco a recusa a quem não é da equipe.
 
 ### O que configurar no painel antes de usar
 
@@ -76,12 +84,13 @@ O app já tem as telas de entrada por e-mail, convite, conta suspensa, saída e 
 
 ### O que só o servidor real pode provar
 
-Os testes usam um servidor simulado (`tests/pilot-account.test.ts`). Falta conferir no projeto:
+Os testes usam um servidor simulado (`tests/pilot-account.test.ts` e `tests/pilot-community.test.ts`). Falta conferir no projeto:
 
 - a chegada do e-mail, o retorno do link e o código, inclusive o código de um pedido feito com PKCE;
 - os códigos e textos de erro exatos do Supabase, e os limites de envio;
 - a renovação da sessão com duas abas e a saída;
 - a entrada, a recusa do e-mail suspenso e a exclusão pela API, com as permissões do projeto;
+- as consultas com junção (autor, reações e bloqueados) e os textos de erro da API do projeto;
 - a limpeza agendada pelo `pg_cron`;
 - a entrada pelo app Android.
 

@@ -115,7 +115,10 @@ begin
   perform t.is('no direct delete', t.run(ana, 'delete from public.messages'), denied);
   perform t.is('ana edits', t.run(ana, format('select public.edit_message(%L, ''Editada'')::text', msg)), '');
   perform t.is('edited', (select body from public.messages where id = msg), 'Editada');
+  perform t.is('an edit marks the message as changed', (select (updated_at > created_at)::text from public.messages where id = msg), 'true');
+  other := (select updated_at::text from public.messages where id = msg);
   perform t.is('reacts', t.run(bia, format('with x as (insert into public.message_reactions values (%L, %L, ''👍'') returning 1) select count(*) from x', msg, bia)), '1');
+  perform t.is('a reaction marks the message as changed', (select (updated_at > other::timestamptz)::text from public.messages where id = msg), 'true');
   perform t.is('does not react as ana', t.run(bia, format('insert into public.message_reactions values (%L, %L, ''👍'')', msg, ana)), rls);
   perform t.is('saves', t.run(bia, format('with x as (insert into public.saved_messages values (%L, %L) returning 1) select count(*) from x', bia, msg)), '1');
   perform t.is('ana does not see what bia saved', t.run(ana, 'select count(*) from public.saved_messages'), '0');

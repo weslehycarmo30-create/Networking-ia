@@ -1,14 +1,18 @@
 // OLIMPO-112: the way into the closed pilot (D-01, D-05): e-mail, then invite, then the city.
 // Loaded only when the build has a server; the demo never downloads this file.
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import App from './App'
+import LocalePicker from './LocalePicker'
+import PilotCity from './PilotCity'
 import './pilot.css'
 import { communityRules, COMMUNITY_RULES_VERSION, communityRulesTitle } from '../data/community-rules'
 import { demoAvatars } from '../data/demo'
-import { changeLocale, getLocale, localeNames, locales, t, type Locale } from '../i18n/index'
+import { t } from '../i18n/index'
 import { AccountError } from '../services/account-errors'
 import type { AccountService, AccountState } from '../services/contracts'
-import { browserEnvironment, createSupabaseAccount, SESSION_KEY } from '../services/supabase-account'
+import { clearDrafts } from '../services/room-feed'
+import { createSupabaseAccount } from '../services/supabase-account'
+import { browserEnvironment, createSupabaseClient, SESSION_KEY } from '../services/supabase-client'
+import { createSupabaseCommunity } from '../services/supabase-community'
 import type { ServerConfig } from '../services/server-config'
 
 const messageOf = (error: unknown) => (error instanceof AccountError ? error : new AccountError('unknown')).message
@@ -161,7 +165,7 @@ function EntryPage({ children }: { children: ReactNode }) {
   return <div className="app-shell pilot">
     <header className="topbar">
       <div className="wordmark"><span className="brand-mark">O</span><span>OLIMPO<small>{t('CIDADE DAS IDEIAS')}</small></span></div>
-      <label className="locale-picker"><span className="sr-only">{getLocale() === 'en' ? 'Language' : `${t('Idioma')} · Language`}</span><span aria-hidden="true">🌐</span><select value={getLocale()} onChange={(event) => changeLocale(event.target.value as Locale)}>{locales.map((locale) => <option key={locale} value={locale} lang={locale}>{localeNames[locale]}</option>)}</select></label>
+      <LocalePicker />
     </header>
     <main className="pilot-entry">{children}</main>
   </div>
@@ -169,7 +173,11 @@ function EntryPage({ children }: { children: ReactNode }) {
 
 export default function PilotApp({ server }: { server: ServerConfig }) {
   const native = isNative()
-  const [account] = useState(() => createSupabaseAccount(server, browserEnvironment(native ? undefined : `${window.location.origin}${window.location.pathname}`)))
+  const [{ account, community }] = useState(() => {
+    const env = browserEnvironment(native ? undefined : `${window.location.origin}${window.location.pathname}`)
+    const client = createSupabaseClient(server, env)
+    return { account: createSupabaseAccount(client, env), community: createSupabaseCommunity(client) }
+  })
   const [state, setState] = useState<AccountState | 'loading' | 'failed'>('loading')
   const [notice, setNotice] = useState('')
 
@@ -193,7 +201,19 @@ export default function PilotApp({ server }: { server: ServerConfig }) {
     return () => window.removeEventListener('storage', onStorage)
   }, [load])
 
-  const leave = (message = '') => { setNotice(message); setState({ status: 'signed-out' }) }
+  /** While someone is using the city: only a real answer changes the screen, never a lost connection. */
+  const recheck = useCallback(async () => {
+    try {
+      const next = await account.load()
+      if (next.status === 'signed-out') setNotice(new AccountError('session-expired').message)
+      if (next.status !== 'active') setState(next)
+    } catch (error) {
+      if (error instanceof AccountError && error.code === 'session-expired') { setNotice(error.message); setState({ status: 'signed-out' }) }
+    }
+  }, [account])
+
+  // The person chose to leave, so what they typed leaves this device too. An ended session keeps it.
+  const leave = (message = '') => { clearDrafts(window.localStorage); setNotice(message); setState({ status: 'signed-out' }) }
   const enter = (next: AccountState) => { setNotice(''); setState(next) }
 
   if (state === 'loading') return <EntryPage><p role="status">{t('Conferindo sua conta…')}</p></EntryPage>
@@ -210,10 +230,9 @@ export default function PilotApp({ server }: { server: ServerConfig }) {
       <p>{t('A conta {email} foi suspensa pela moderação e não pode usar o piloto. Você ainda pode sair ou excluir a conta.', { email: state.email })}</p>
       <LeaveAccount account={account} onSignOut={leave} />
     </EntryPage>
-    case 'active': return <App account={<section className="networking-panel pilot-account" aria-labelledby="pilot-account-title">
+    case 'active': return <PilotCity community={community} memberId={state.userId} onRecheck={recheck} accountPanel={<section className="networking-panel pilot-account" aria-labelledby="pilot-account-title">
       <h2 id="pilot-account-title">{t('Sua conta do piloto')}</h2>
-      <p><b>{state.profile.displayName}</b> @{state.profile.handle} · {roleNames[state.role]}<br />{state.email}</p>
-      <p className="safety-note">{t('O perfil, as conversas e as conexões que aparecem no app ainda são os da demonstração, guardados neste aparelho.')}</p>
+      <p>{state.email} · {roleNames[state.role]}</p>
       <LeaveAccount account={account} onSignOut={leave} />
     </section>} />
   }

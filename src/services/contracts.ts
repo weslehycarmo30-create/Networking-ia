@@ -108,7 +108,7 @@ export type AccountProfile = { handle: string; displayName: string; avatarId: Av
 export type AccountState =
   | { status: 'signed-out' }
   | { status: 'needs-invite'; email: string }
-  | { status: 'active'; email: string; role: 'participant' | 'moderator' | 'admin'; profile: AccountProfile }
+  | { status: 'active'; userId: string; email: string; role: 'participant' | 'moderator' | 'admin'; profile: AccountProfile }
   | { status: 'suspended'; email: string }
 
 export interface AccountService {
@@ -120,4 +120,41 @@ export interface AccountService {
   /** Always signs out on this device, even without a connection. */
   signOut(): Promise<void>
   deleteAccount(): Promise<void>
+}
+
+// OLIMPO-113: rooms, profiles, blocks and reports on the pilot server. Like the account, it waits for the
+// network and fails with AccountError. Separate types, so nothing fictional fits here by accident.
+export type Member = { id: string; handle: string; displayName: string; avatarId: Avatar['id'] }
+export type MemberProfile = Member & { bio: string; interests: string[]; affinities: TerritoryId[] }
+export type RoomMessage = {
+  id: string
+  roomId: string
+  author: Member
+  text: string
+  replyToId: string | null
+  createdAt: string
+  edited: boolean
+  removed: boolean
+  /** Last change of any kind, by the server's clock. */
+  changedAt: string
+  reactions: { memberId: string; emoji: MessageReactionEmoji }[]
+}
+export interface CommunityService {
+  /** Most recent messages, oldest first; `before` is the createdAt of the oldest one already shown. */
+  listMessages(roomId: string, options?: { limit?: number; before?: string }): Promise<RoomMessage[]>
+  listChanges(roomId: string, since: string): Promise<RoomMessage[]>
+  /** The caller chooses the id: repeating a send with the same id never duplicates the message. */
+  sendMessage(input: { id: string; roomId: string; text: string; replyToId: string | null }): Promise<void>
+  editMessage(messageId: string, text: string): Promise<void>
+  removeMessage(messageId: string): Promise<void>
+  /** null removes the reaction. */
+  react(messageId: string, emoji: MessageReactionEmoji | null): Promise<void>
+  getProfile(memberId: string): Promise<MemberProfile | null>
+  updateProfile(profile: Omit<MemberProfile, 'id' | 'handle'>): Promise<MemberProfile>
+  listBlocked(): Promise<Member[]>
+  block(memberId: string): Promise<void>
+  unblock(memberId: string): Promise<void>
+  /** Ids of what this person already reported. The copy the staff reads never comes here. */
+  listReported(): Promise<string[]>
+  report(input: { targetType: ReportTargetType; targetId: string; reason: ReportReason; note?: string }): Promise<void>
 }

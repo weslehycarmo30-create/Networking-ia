@@ -77,6 +77,8 @@ create table public.messages (
   created_at timestamptz not null default now(),
   edited_at timestamptz,
   deleted_at timestamptz,
+  -- Last change of any kind, reactions included: the app asks only for what changed since it last looked.
+  updated_at timestamptz not null default now(),
   unique (room_id, id),
   -- A reply always points to a message of the same room.
   foreign key (room_id, reply_to) references public.messages (room_id, id) on delete set null (reply_to),
@@ -84,6 +86,7 @@ create table public.messages (
   check (case when deleted_at is null then body = btrim(body) and char_length(body) between 1 and 300 else body = '' end)
 );
 create index messages_room_created_idx on public.messages (room_id, created_at desc, id);
+create index messages_room_updated_idx on public.messages (room_id, updated_at);
 create index messages_author_created_idx on public.messages (author_id, created_at desc);
 create index messages_reply_idx on public.messages (room_id, reply_to) where reply_to is not null;
 
@@ -369,6 +372,25 @@ begin
 end $$;
 create trigger messages_limit before insert on public.messages
   for each row execute function private.limit_messages();
+
+/* Keeps updated_at right whoever makes the change, with the real time instead of the transaction's. */
+create function private.message_changed() returns trigger
+language plpgsql set search_path = '' as $$
+begin
+  new.updated_at := clock_timestamp();
+  return new;
+end $$;
+create trigger messages_changed before update on public.messages
+  for each row execute function private.message_changed();
+
+create function private.reaction_changed() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  update public.messages m set updated_at = clock_timestamp() where m.id = coalesce(new.message_id, old.message_id);
+  return null;
+end $$;
+create trigger message_reactions_changed after insert or update or delete on public.message_reactions
+  for each row execute function private.reaction_changed();
 
 create function private.edit_message(message_id uuid, new_body text) returns void
 language plpgsql security definer set search_path = '' as $$
