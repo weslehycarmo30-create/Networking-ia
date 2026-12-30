@@ -5,7 +5,7 @@ import { AccountError } from './account-errors'
 import type { CommunityService, Member, MemberProfile, RoomMessage } from './contracts'
 import type { SupabaseClient } from './supabase-client'
 
-type MemberRow = { id: string; handle: string; display_name: string; avatar_id: string }
+export type MemberRow = { id: string; handle: string; display_name: string; avatar_id: string }
 type ProfileRow = MemberRow & { bio: string; interests: string[]; territory_affinities: TerritoryId[] }
 type MessageRow = {
   id: string; room_id: string; body: string; reply_to: string | null
@@ -13,12 +13,12 @@ type MessageRow = {
   author: MemberRow; message_reactions: { profile_id: string; emoji: MessageReactionEmoji }[]
 }
 
-const memberColumns = 'id,handle,display_name,avatar_id'
+export const memberColumns = 'id,handle,display_name,avatar_id'
 const profileColumns = `${memberColumns},bio,interests,territory_affinities`
 // The constraint name says which link to follow: reactions and saved messages also join these tables.
 const messageColumns = `id,room_id,body,reply_to,created_at,edited_at,deleted_at,updated_at,author:profiles!messages_author_id_fkey(${memberColumns}),message_reactions(profile_id,emoji)`
 
-const toMember = (row: MemberRow): Member => ({ id: row.id, handle: row.handle, displayName: row.display_name, avatarId: row.avatar_id })
+export const toMember = (row: MemberRow): Member => ({ id: row.id, handle: row.handle, displayName: row.display_name, avatarId: row.avatar_id })
 const toProfile = (row: ProfileRow): MemberProfile => ({ ...toMember(row), bio: row.bio, interests: row.interests, affinities: row.territory_affinities })
 const toMessage = (row: MessageRow): RoomMessage => ({
   id: row.id, roomId: row.room_id, author: toMember(row.author), text: row.body, replyToId: row.reply_to, createdAt: row.created_at,

@@ -1,13 +1,12 @@
 // OLIMPO-113: a room of the pilot. Looks for changes every few seconds while the page is visible
 // (docs/SERVIDOR.md says why not a permanent connection).
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react'
 import type { MessageReactionEmoji, TerritoryRoom } from '../domain/models'
 import { getLocale, t } from '../i18n/index'
 import type { CommunityService, Member, RoomMessage } from '../services/contracts'
-import { changesSince, FULL_RELOAD_MS, mergeChanges, nextPollDelay, type createDrafts } from '../services/room-feed'
+import { createRoomFeed, FULL_RELOAD_MS, nextPollDelay, type createDrafts } from '../services/room-feed'
 import { avatarEmoji, type ReportTarget } from './PilotCity'
 
-const PAGE = 50
 const reactionOptions: { emoji: MessageReactionEmoji; label: string }[] = [
   { emoji: '👍', label: t('Gostei') },
   { emoji: '💡', label: t('Ideia') },
@@ -19,13 +18,15 @@ const formatTime = (value: string) => {
   return new Intl.DateTimeFormat(getLocale(), date.toDateString() === today() ? { hour: '2-digit', minute: '2-digit' } : { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(date)
 }
 
-export default function PilotRoom({ room, community, memberId, blocked, reported, drafts, explain, onRecheck, onBack, onOpenProfile, onReport }: {
+export default function PilotRoom({ room, community, memberId, blocked, reported, drafts, staff, explain, onRecheck, onBack, onOpenProfile, onReport }: {
   room: TerritoryRoom
   community: CommunityService
   memberId: string
   blocked: Member[]
   reported: string[]
   drafts: ReturnType<typeof createDrafts>
+  /** Moderators and administrators remove other people's messages too. */
+  staff: boolean
   explain: (failure: unknown) => string
   onRecheck: () => Promise<void>
   onBack: () => void
@@ -42,29 +43,12 @@ export default function PilotRoom({ room, community, memberId, blocked, reported
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [actionError, setActionError] = useState<{ id: string; text: string } | null>(null)
-  const current = useRef<RoomMessage[] | null>(null)
   const lastAttempt = useRef<{ id: string; text: string; replyToId: string | null } | null>(null)
   const list = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLTextAreaElement>(null)
   const atEnd = useRef(true)
-  const queue = useRef<Promise<unknown>>(Promise.resolve())
 
-  const show = (next: RoomMessage[]) => { current.current = next; setMessages(next) }
-
-  /** One reading at a time, so an older answer never replaces a newer one. */
-  const refresh = useCallback((full: boolean) => {
-    const next = queue.current.catch(() => undefined).then(async () => {
-      const shown = current.current
-      const since = shown && !full ? changesSince(shown) : null
-      if (shown && since) { show(mergeChanges(shown, await community.listChanges(room.id, since))); return }
-      const limit = Math.min(Math.max(PAGE, shown?.length ?? 0), 500)
-      const latest = await community.listMessages(room.id, { limit })
-      show(latest)
-      setHasEarlier(latest.length === limit)
-    })
-    queue.current = next
-    return next
-  }, [community, room.id])
+  const [{ refresh, loadEarlier }] = useState(() => createRoomFeed(community, room.id, (next, more) => { setMessages(next); setHasEarlier(more) }))
 
   useEffect(() => {
     let stopped = false
@@ -103,17 +87,11 @@ export default function PilotRoom({ room, community, memberId, blocked, reported
   const replySource = replyToId ? visible.find((message) => message.id === replyToId) : undefined
   const change = (value: string) => { setText(value); drafts.set(room.id, value) }
 
-  async function loadEarlier() {
-    const first = current.current?.[0]
-    if (!first || busy) return
+  async function showEarlier() {
+    if (busy) return
     setBusy(true)
-    try {
-      const earlier = await community.listMessages(room.id, { limit: PAGE, before: first.createdAt })
-      atEnd.current = false
-      const known = new Set(current.current?.map((message) => message.id))
-      show([...earlier.filter((message) => !known.has(message.id)), ...(current.current ?? [])])
-      setHasEarlier(earlier.length === PAGE)
-    } catch (failure) { setConnection(explain(failure)) } finally { setBusy(false) }
+    atEnd.current = false
+    try { await loadEarlier() } catch (failure) { setConnection(explain(failure)) } finally { setBusy(false) }
   }
 
   async function send(event: FormEvent) {
@@ -159,7 +137,7 @@ export default function PilotRoom({ room, community, memberId, blocked, reported
       <div role="status">{connection && <p className="pilot-error">{connection} {messages && t('As mensagens abaixo podem estar desatualizadas.')}</p>}</div>
       <div className="message-list" ref={list} role="log" aria-label={t('Mensagens')} tabIndex={0} onScroll={(event) => { const box = event.currentTarget; atEnd.current = box.scrollHeight - box.scrollTop - box.clientHeight < 60 }}>
         {messages === null && !connection && <p role="status">{t('Carregando…')}</p>}
-        {hasEarlier && <button type="button" className="pilot-earlier" disabled={busy} onClick={() => void loadEarlier()}>{t('Carregar mensagens anteriores')}</button>}
+        {hasEarlier && <button type="button" className="pilot-earlier" disabled={busy} onClick={() => void showEarlier()}>{t('Carregar mensagens anteriores')}</button>}
         {messages !== null && visible.length === 0 && <p className="message-empty">{t('Ainda não há mensagens nesta sala. Escreva a primeira.')}</p>}
         {visible.map((message) => {
           const own = message.author.id === memberId
@@ -183,12 +161,13 @@ export default function PilotRoom({ room, community, memberId, blocked, reported
                 return <button type="button" key={emoji} className={`message-reaction ${mine === emoji ? 'selected' : ''}`} aria-pressed={mine === emoji} aria-label={`${label}: ${count}`} disabled={busy} onClick={() => void act(message.id, () => community.react(message.id, mine === emoji ? null : emoji))}><span aria-hidden="true">{emoji}</span>{count > 0 && <span>{count}</span>}</button>
               })}</div>
               {removing === message.id
-                ? <div className="pilot-message-actions" role="group" aria-label={t('Remover esta mensagem?')}><span>{t('Remover esta mensagem?')}</span><button type="button" autoFocus onClick={() => setRemoving(null)}>{t('Manter')}</button><button type="button" disabled={busy} onClick={() => void act(message.id, async () => { await community.removeMessage(message.id); setRemoving(null) })}>{t('Remover')}</button></div>
+                ? <div className="pilot-message-actions" role="group" aria-label={t('Remover esta mensagem?')}><span>{t('Remover esta mensagem?')}{!own && ` ${t('Ela sai da sala para todos. O texto fica no registro da equipe.')}`}</span><button type="button" autoFocus onClick={() => setRemoving(null)}>{t('Manter')}</button><button type="button" disabled={busy} onClick={() => void act(message.id, async () => { await community.removeMessage(message.id); setRemoving(null) })}>{t('Remover')}</button></div>
                 : <div className="pilot-message-actions">
                   <button type="button" onClick={() => { setReplyToId(message.id); input.current?.focus() }}>{t('Responder')}</button>
-                  {own ? <><button type="button" onClick={() => { setActionError(null); setEditing({ id: message.id, text: message.text }) }}>{t('Editar')}</button><button type="button" onClick={() => setRemoving(message.id)}>{t('Remover')}</button></>
+                  {own ? <><button type="button" onClick={() => { setActionError(null); setEditing({ id: message.id, text: message.text }) }}>{t('Editar')}</button></>
                     : reported.includes(message.id) ? <span>{t('Denunciada')}</span>
                     : <button type="button" onClick={() => onReport({ targetType: 'message', targetId: message.id, label: t('mensagem de {name}', { name }) })}>{t('Denunciar')}</button>}
+                  {(own || staff) && <button type="button" onClick={() => { setActionError(null); setRemoving(message.id) }}>{t('Remover')}</button>}
                 </div>}
             </>}
             {actionError?.id === message.id && <p className="pilot-error" role="alert">{actionError.text}</p>}

@@ -165,12 +165,19 @@ begin
   perform t.is('admin names a moderator', t.run(admin, format('select public.set_role(%L, ''moderator'')::text', mod)), '');
   perform t.is('moderator sees the report', t.run(mod, 'select count(id) from public.reports'), '3');
   perform t.is('and what was reported', t.run(mod, 'select count(*) from public.report_evidence'), '3');
+  -- What the staff screen reads (src/services/supabase-staff.ts): the links it names, and every column.
+  perform t.is('the links the staff screen follows exist', (select count(*)::text from pg_constraint c where c.contype = 'f' and c.conname in ('reports_reporter_id_fkey', 'report_evidence_report_id_fkey', 'report_evidence_author_id_fkey', 'memberships_user_id_fkey', 'moderation_log_actor_id_fkey')), '5');
+  perform t.is('moderator reads the report with its people', t.run(mod, format('select concat_ws('' '', r.target_type, r.reason, r.note, r.status, w.handle, e.content, a.handle, m.role, m.status, x.room_id, x.deleted_at is null) from public.reports r join public.profiles w on w.id = r.reporter_id join public.report_evidence e on e.report_id = r.id join public.profiles a on a.id = e.author_id join public.memberships m on m.user_id = a.id join public.messages x on x.id = r.target_id where r.id = %L', rep)), 'message spam nota open bia Editada ana participant active athena t');
+  perform t.is('moderator reads every membership', t.run(mod, 'select (count(*) > 4)::text from public.memberships'), 'true');
+  perform t.is('a participant reads only their own', t.run(caio, 'select count(*) from public.memberships'), '1');
   perform t.is('moderator removes the message', t.run(mod, format('select public.remove_message(%L)::text', msg)), '');
   perform t.is('its text is gone for members', t.run(caio, format('select body from public.messages where id = %L', msg)), '');
   perform t.is('and kept for the staff', t.run(mod, 'select detail from public.moderation_log where action = ''remove_message'''), 'Outra coisa');
   perform t.is('participants do not read the log', t.run(caio, 'select count(*) from public.moderation_log'), '0');
   perform t.is('no reaction on a removed message', t.run(caio, format('insert into public.message_reactions values (%L, %L, ''👍'')', msg, caio)), rls);
   perform t.is('moderator closes the report', t.run(mod, format('select public.close_report(%L, ''resolved'')::text', rep)), '');
+  perform t.is('and not twice', t.run(mod, format('select public.close_report(%L, ''dismissed'')', rep)), 'ERR OLIMPO_NOT_ALLOWED');
+  perform t.is('the log says who did it', t.run(mod, 'select p.id || '' '' || l.detail from public.moderation_log l join public.profiles p on p.id = l.actor_id where l.action = ''close_report'''), mod || ' resolved');
   perform t.is('moderator creates no code', t.run(mod, 'select public.create_invite(7)'), 'ERR OLIMPO_NOT_ALLOWED');
   perform t.is('moderator names nobody', t.run(mod, format('select public.set_role(%L, ''admin'')', mod)), 'ERR OLIMPO_NOT_ALLOWED');
   perform t.is('moderator does not suspend the admin', t.run(mod, format('select public.set_suspended(%L, true)', admin)), 'ERR OLIMPO_NOT_ALLOWED');

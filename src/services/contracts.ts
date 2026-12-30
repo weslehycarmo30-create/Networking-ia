@@ -158,3 +158,43 @@ export interface CommunityService {
   listReported(): Promise<string[]>
   report(input: { targetType: ReportTargetType; targetId: string; reason: ReportReason; note?: string }): Promise<void>
 }
+
+// OLIMPO-114: what moderators and administrators do. The database checks the role again on every call.
+export type Role = 'participant' | 'moderator' | 'admin'
+export type StaffMember = Member & { role: Role; suspended: boolean }
+export type StaffReport = {
+  id: string
+  targetType: ReportTargetType
+  targetId: string
+  reason: ReportReason
+  note: string | null
+  createdAt: string
+  /** What was reported, as it was at that moment. */
+  content: string
+  /** null: that account was deleted. */
+  author: StaffMember | null
+  reporter: Member | null
+  /** The reported message now; null for a profile. `gone`: deleted together with its author's account. */
+  message: { state: 'visible' | 'removed'; roomId: string } | { state: 'gone' } | null
+}
+export type StaffAction = {
+  id: string
+  action: 'remove_message' | 'suspend' | 'reactivate' | 'set_role' | 'close_report'
+  detail: string
+  createdAt: string
+  actor: Member | null
+  /** Only for actions on a person. */
+  person: Member | null
+}
+export interface StaffService {
+  /** Oldest first, at most STAFF_PAGE: closing some shows the next ones. */
+  listOpenReports(): Promise<StaffReport[]>
+  closeReport(reportId: string, status: 'resolved' | 'dismissed'): Promise<void>
+  listMembers(): Promise<StaffMember[]>
+  setSuspended(memberId: string, suspended: boolean): Promise<void>
+  setRole(memberId: string, role: Role): Promise<void>
+  /** Newest first, at most STAFF_PAGE. */
+  listActions(): Promise<StaffAction[]>
+  /** The code comes once: the server keeps only its hash. */
+  createInvite(days: number): Promise<string>
+}

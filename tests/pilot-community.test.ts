@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs'
 import { afterEach, beforeEach, describe, it } from 'node:test'
 import { AccountError, type AccountErrorCode } from '../src/services/account-errors'
 import type { RoomMessage } from '../src/services/contracts'
-import { changesSince, clearDrafts, createDrafts, mergeChanges, nextPollDelay, POLL_MS } from '../src/services/room-feed'
+import { changesSince, clearDrafts, createDrafts, createRoomFeed, mergeChanges, nextPollDelay, POLL_MS } from '../src/services/room-feed'
 import { createSupabaseClient, SESSION_KEY } from '../src/services/supabase-client'
 import { createSupabaseCommunity } from '../src/services/supabase-community'
 
@@ -179,9 +179,47 @@ describe('juntar o que mudou', () => {
   })
 })
 
+describe('leituras ao mesmo tempo', () => {
+  const at = (minute: number) => new Date(Date.UTC(2026, 11, 29, 10, minute)).toISOString()
+  const message = (minute: number): RoomMessage => ({ id: String(minute), roomId: 'athena', author: { id: 'bia', handle: 'bia', displayName: 'Bia', avatarId: 'solar' }, text: 'oi', replyToId: null, createdAt: at(minute), changedAt: at(minute), edited: false, removed: false, reactions: [] })
+  const page = (from: number, count: number) => Array.from({ length: count }, (_, index) => message(from + index))
+
+  for (const last of ['consulta', 'página anterior']) it(`as mensagens anteriores não somem quando a resposta da ${last} chega por último`, async () => {
+    const waiting = new Map<string, () => void>()
+    const answer = (name: string) => { waiting.get(name)?.(); waiting.delete(name) }
+    const reply = <T,>(name: string, value: T) => new Promise<T>((resolve) => waiting.set(name, () => resolve(value)))
+    let shown: RoomMessage[] = []
+    let hasEarlier = false
+    const feed = createRoomFeed({
+      listMessages: (_room, options) => options?.before ? reply('earlier', page(7, 3)) : Promise.resolve(page(10, 50)),
+      listChanges: () => reply('changes', [message(70)]),
+    }, 'athena', (messages, more) => { shown = messages; hasEarlier = more })
+    await feed.refresh(true)
+    assert.deepEqual([shown.length, hasEarlier], [50, true])
+
+    const both = Promise.all([feed.refresh(false), feed.loadEarlier()])
+    const order = last === 'consulta' ? ['earlier', 'changes'] : ['changes', 'earlier']
+    // The second round answers what only starts after the other reading is over.
+    for (const name of [...order, ...order]) { await new Promise(setImmediate); answer(name) }
+    await both
+    assert.deepEqual(shown.map((item) => item.id), [...page(7, 53), message(70)].map((item) => item.id))
+    assert.equal(hasEarlier, false)
+  })
+
+  it('uma leitura que falha não trava a seguinte', async () => {
+    let fail = true
+    let shown: RoomMessage[] = []
+    const feed = createRoomFeed({ listMessages: async () => { if (fail) throw new AccountError('offline'); return page(1, 2) }, listChanges: async () => [] }, 'athena', (messages) => { shown = messages })
+    await fails(feed.refresh(true), 'offline')
+    fail = false
+    await feed.refresh(true)
+    assert.equal(shown.length, 2)
+  })
+})
+
 describe('nada fictício no piloto', () => {
   it('as telas do piloto não importam o serviço, as pessoas nem os encontros da demonstração', () => {
-    for (const name of ['PilotApp', 'PilotCity', 'PilotRoom', 'PilotProfile', 'PilotReport']) {
+    for (const name of ['PilotApp', 'PilotCity', 'PilotRoom', 'PilotProfile', 'PilotReport', 'PilotStaff', 'PilotConfirm']) {
       const source = read(`src/ui/${name}.tsx`)
       assert.doesNotMatch(source, /services\/demo|data\/events|from '\.\/App'|demoProfile|\.people\b|\.suggestions\b/, name)
       for (const [, names] of source.matchAll(/import \{([^}]*)\} from '\.\.\/data\/demo'/g)) assert.equal(names.trim(), 'demoAvatars', name)

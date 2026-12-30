@@ -30,7 +30,7 @@ Também já estão no banco: bloqueio entre pessoas, denúncias, remoção de me
 
 1. **Aplicar a segunda migração** (`message_changes`), com o "sim" do proprietário, e rodar a verificação de segurança do Supabase.
 2. **Envio de e-mail para convidados.** O e-mail embutido do Supabase só envia para membros da organização e no máximo 2 mensagens por hora. Convidar outras pessoas exige um serviço de e-mail próprio (SMTP). Veja "Entrada no app".
-3. Telas da equipe: denúncias abertas com a cópia, remover mensagem de outra pessoa, suspender e criar convite. O banco já tem as funções.
+3. **Denúncia sobre alguém da equipe:** hoje só a tela impede a pessoa de cuidar da própria denúncia (veja "Tela da equipe"). Impedir no banco exige uma terceira migração.
 4. Conexões, mensagens salvas e busca de membros nas telas do piloto. As tabelas já existem.
 5. Encontros, avisos e preferências no servidor.
 6. **D-03, o que resta:** exportação, prazo das mensagens e prazo dos outros dados de contas ativas.
@@ -87,6 +87,25 @@ O app já tem as telas de entrada por e-mail, convite, conta suspensa, saída e 
 - **Bloqueio.** Esconde mensagens, reações e citações da pessoa bloqueada na tela de quem bloqueou, e as salas só abrem depois que a lista de bloqueios chega. A pessoa bloqueada ainda pode ler o que o outro escreve, porque as salas são de todos os membros (D-02). O filtro é feito no app, não no banco.
 - **Denúncia.** O app nunca pede a cópia da denúncia, e o banco a recusa a quem não é da equipe.
 
+### Tela da equipe
+
+Aparece como "Equipe" só para moderador e administrador. A tela esconde o que não se aplica, mas **quem decide é o banco**, que confere a função a cada pedido.
+
+| Ação | Moderador | Administrador |
+|---|---|---|
+| Ler denúncias abertas com a cópia, membros e registro | Sim | Sim |
+| Encerrar denúncia como resolvida ou improcedente | Sim | Sim |
+| Remover mensagem de qualquer pessoa, na denúncia ou na sala | Sim | Sim |
+| Suspender e reativar | Só participantes | Qualquer pessoa, menos a si |
+| Mudar função | Não | Qualquer pessoa, menos a si |
+| Criar convite de participante (3, 7 ou 30 dias) | Não | Sim |
+
+- **Confirmação.** Tudo isso, menos ler e criar convite, pede confirmação e fica no registro. Uma denúncia encerrada não pode ser reaberta.
+- **Convite.** O código aparece uma vez. O banco guarda só o hash. Não há como cancelar um convite antes do prazo.
+- **Conta excluída.** A denúncia continua com a cópia, sem o nome, e só pode ser encerrada. Some 90 dias depois da exclusão.
+- **Duas pessoas ao mesmo tempo.** Se outra pessoa já agiu, o banco recusa, e a tela explica e atualiza a lista.
+- **Denúncia sobre alguém da equipe.** A tela não mostra a essa pessoa o conteúdo nem quem denunciou, e não deixa encerrar. **O banco ainda permite as duas coisas** a quem usar a API direto. Com uma só pessoa na equipe, a denúncia sobre ela fica aberta. O ideal é ter ao menos duas.
+
 ### O que configurar no painel antes de usar
 
 1. **Authentication › URL Configuration:** endereço do site em *Site URL* e em *Redirect URLs*.
@@ -97,13 +116,13 @@ O app já tem as telas de entrada por e-mail, convite, conta suspensa, saída e 
 
 Já conferido no `olimpo-piloto` em 29/12/2026, com contas fictícias num ensaio desfeito no fim: tabelas com RLS, nada acessível sem conta, recusa de convite errado ou usado, recusa de autor falso e de autopromoção, suspensão, cópia da denúncia depois da exclusão, prazo de 90 dias e tarefa do `pg_cron` ativa. O ensaio rodou dentro do banco, não pela API nem pelo app.
 
-Os testes usam um servidor simulado (`tests/pilot-account.test.ts` e `tests/pilot-community.test.ts`). Falta conferir no projeto:
+Os testes usam um servidor simulado (`tests/pilot-account.test.ts`, `tests/pilot-community.test.ts` e `tests/pilot-staff.test.ts`). Falta conferir no projeto:
 
 - a chegada do e-mail, o retorno do link e o código, inclusive o código de um pedido feito com PKCE;
 - os códigos e textos de erro exatos do Supabase, e os limites de envio;
 - a renovação da sessão com duas abas e a saída;
 - a entrada, a recusa do e-mail suspenso e a exclusão pela API, com as permissões do projeto;
-- as consultas com junção (autor, reações e bloqueados) e os textos de erro da API do projeto;
+- as consultas com junção (autor, reações, bloqueados e denúncias com a cópia) e os textos de erro da API do projeto;
 - a entrada pelo app Android.
 
 ## Primeiro administrador

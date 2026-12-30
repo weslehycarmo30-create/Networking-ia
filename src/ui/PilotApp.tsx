@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import LocalePicker from './LocalePicker'
 import PilotCity from './PilotCity'
+import { roleNames } from './PilotStaff'
 import './pilot.css'
 import { communityRules, COMMUNITY_RULES_VERSION, communityRulesTitle } from '../data/community-rules'
 import { demoAvatars } from '../data/demo'
@@ -13,6 +14,7 @@ import { clearDrafts } from '../services/room-feed'
 import { createSupabaseAccount } from '../services/supabase-account'
 import { browserEnvironment, createSupabaseClient, SESSION_KEY } from '../services/supabase-client'
 import { createSupabaseCommunity } from '../services/supabase-community'
+import { createSupabaseStaff } from '../services/supabase-staff'
 import type { ServerConfig } from '../services/server-config'
 
 const messageOf = (error: unknown) => (error instanceof AccountError ? error : new AccountError('unknown')).message
@@ -159,8 +161,6 @@ function LeaveAccount({ account, onSignOut }: { account: AccountService; onSignO
   </form>
 }
 
-const roleNames = { participant: t('Participante'), moderator: t('Moderador'), admin: t('Administrador') }
-
 function EntryPage({ children }: { children: ReactNode }) {
   return <div className="app-shell pilot">
     <header className="topbar">
@@ -173,10 +173,10 @@ function EntryPage({ children }: { children: ReactNode }) {
 
 export default function PilotApp({ server }: { server: ServerConfig }) {
   const native = isNative()
-  const [{ account, community }] = useState(() => {
+  const [{ account, community, staff }] = useState(() => {
     const env = browserEnvironment(native ? undefined : `${window.location.origin}${window.location.pathname}`)
     const client = createSupabaseClient(server, env)
-    return { account: createSupabaseAccount(client, env), community: createSupabaseCommunity(client) }
+    return { account: createSupabaseAccount(client, env), community: createSupabaseCommunity(client), staff: createSupabaseStaff(client) }
   })
   const [state, setState] = useState<AccountState | 'loading' | 'failed'>('loading')
   const [notice, setNotice] = useState('')
@@ -206,7 +206,8 @@ export default function PilotApp({ server }: { server: ServerConfig }) {
     try {
       const next = await account.load()
       if (next.status === 'signed-out') setNotice(new AccountError('session-expired').message)
-      if (next.status !== 'active') setState(next)
+      // The same person with the same role: nothing on the screen has to change.
+      setState((now) => typeof now === 'object' && now.status === 'active' && next.status === 'active' && now.userId === next.userId && now.role === next.role ? now : next)
     } catch (error) {
       if (error instanceof AccountError && error.code === 'session-expired') { setNotice(error.message); setState({ status: 'signed-out' }) }
     }
@@ -230,7 +231,7 @@ export default function PilotApp({ server }: { server: ServerConfig }) {
       <p>{t('A conta {email} foi suspensa pela moderação e não pode usar o piloto. Você ainda pode sair ou excluir a conta.', { email: state.email })}</p>
       <LeaveAccount account={account} onSignOut={leave} />
     </EntryPage>
-    case 'active': return <PilotCity community={community} memberId={state.userId} onRecheck={recheck} accountPanel={<section className="networking-panel pilot-account" aria-labelledby="pilot-account-title">
+    case 'active': return <PilotCity key={state.userId} community={community} staff={staff} memberId={state.userId} role={state.role} onRecheck={recheck} accountPanel={<section className="networking-panel pilot-account" aria-labelledby="pilot-account-title">
       <h2 id="pilot-account-title">{t('Sua conta do piloto')}</h2>
       <p>{state.email} · {roleNames[state.role]}</p>
       <LeaveAccount account={account} onSignOut={leave} />

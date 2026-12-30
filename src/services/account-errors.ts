@@ -24,6 +24,7 @@ const messages = {
   'profile-invalid': t('Confira os limites: bio até 280 caracteres e até 8 interesses.'),
   'report-invalid': t('Não é possível denunciar este item. Ele pode ter sido removido.'),
   'already-reported': t('Você já denunciou este item.'),
+  'staff-refused': t('O servidor recusou. Outra pessoa da equipe pode ter agido antes, ou sua função não permite isso. A lista foi atualizada.'),
   'not-allowed': t('Sua conta não tem permissão para isso.'),
   unknown: t('Não foi possível concluir. Tente de novo.'),
 }
