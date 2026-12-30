@@ -1,6 +1,6 @@
 # Servidor do piloto (Supabase)
 
-**Estado:** o banco está escrito e testado, mas **não foi aplicado em lugar nenhum**. O projeto `olimpo-piloto` já existe no Supabase (São Paulo, plano gratuito) e está vazio. O app continua sendo só a demonstração local.
+**Estado:** o banco está escrito e testado, mas **não foi aplicado em lugar nenhum**. O projeto `olimpo-piloto` já existe no Supabase (São Paulo, plano gratuito) e está vazio. O app publicado continua sendo só a demonstração local.
 
 ## O que já existe
 
@@ -18,8 +18,8 @@ Também já estão no banco: bloqueio entre pessoas, denúncias, remoção de me
 ## O que falta
 
 1. **Aplicar a migração** no projeto `olimpo-piloto` (precisa do "sim" do proprietário) e rodar a verificação de segurança do Supabase.
-2. Adaptador do app para o Supabase e telas de entrada, convite e saída. Os contratos de `src/services/contracts.ts` são síncronos e precisam passar a aceitar espera pela rede.
-3. Telas de moderação e de códigos de convite.
+2. **Envio de e-mail para convidados.** O e-mail embutido do Supabase só envia para membros da organização e no máximo 2 mensagens por hora. Convidar outras pessoas exige um serviço de e-mail próprio (SMTP). Veja "Entrada no app".
+3. Mensagens, conexões, denúncias, telas de moderação e de códigos de convite no servidor. Os contratos dessas partes em `src/services/contracts.ts` ainda são síncronos.
 4. Encontros, avisos e preferências no servidor.
 5. **D-03, o que resta:** exportação, prazo das mensagens e prazo dos outros dados de contas ativas.
 6. **D-04:** quem responde às denúncias e em quanto tempo.
@@ -52,6 +52,38 @@ O próprio banco apaga o que venceu, de hora em hora (`pg_cron`, tarefa `olimpo-
 - Se o autor apagar a mensagem **antes** da denúncia, a cópia sai vazia.
 - Quem denuncia pode escrever dados pessoais na observação; ela fica com a denúncia.
 - O segredo não deve ser trocado: os códigos gravados antes deixariam de funcionar.
+
+## Entrada no app
+
+O app já tem as telas de entrada por e-mail, convite, conta suspensa, saída e exclusão, nos três idiomas. Elas só entram na compilação quando estas duas variáveis existem:
+
+| Variável | Valor |
+|---|---|
+| `OLIMPO_SUPABASE_URL` | Endereço do projeto |
+| `OLIMPO_SUPABASE_PUBLISHABLE_KEY` | Chave **pública** (`sb_publishable_…`) |
+
+- **Sem as variáveis**, a compilação é a demonstração, sem nenhum código do servidor. É assim que o site é publicado hoje.
+- **Só uma delas, endereço sem https ou chave secreta** interrompem a compilação. Tudo que vai no app é público.
+- **No piloto, só a conta usa o servidor.** Perfil, conversas e conexões ainda são os da demonstração, e o app avisa isso.
+- **O link do e-mail** só funciona no navegador em que foi pedido (PKCE). Um link aberto em outro navegador não entra, e o app explica.
+- **No Android**, o link não volta para o app: a entrada é pelo código digitado.
+
+### O que configurar no painel antes de usar
+
+1. **Authentication › URL Configuration:** endereço do site em *Site URL* e em *Redirect URLs*.
+2. **SMTP próprio**, para o e-mail chegar a quem não é da organização: <https://supabase.com/docs/guides/auth/auth-smtp>.
+3. **Modelos de e-mail** *Magic link or OTP* e *Confirm sign up* com `{{ .Token }}`, além do link. Sem isso, não há código e o Android não entra. Projetos gratuitos criados desde 03/06/2026 só podem mudar os modelos com SMTP próprio: <https://supabase.com/docs/guides/auth/auth-email-templates>.
+
+### O que só o servidor real pode provar
+
+Os testes usam um servidor simulado (`tests/pilot-account.test.ts`). Falta conferir no projeto:
+
+- a chegada do e-mail, o retorno do link e o código, inclusive o código de um pedido feito com PKCE;
+- os códigos e textos de erro exatos do Supabase, e os limites de envio;
+- a renovação da sessão com duas abas e a saída;
+- a entrada, a recusa do e-mail suspenso e a exclusão pela API, com as permissões do projeto;
+- a limpeza agendada pelo `pg_cron`;
+- a entrada pelo app Android.
 
 ## Primeiro administrador
 

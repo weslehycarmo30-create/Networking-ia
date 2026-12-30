@@ -1,0 +1,71 @@
+// OLIMPO-112: what can go wrong with the account, and how the app says it.
+import { t } from '../i18n/index'
+
+const messages = {
+  offline: t('Sem conexão com o servidor. Confira a internet e tente de novo.'),
+  'server-unavailable': t('O servidor não está respondendo agora. Tente de novo em alguns minutos.'),
+  'session-expired': t('Sua sessão terminou. Entre de novo com seu e-mail.'),
+  'link-invalid': t('Este link venceu ou já foi usado. Peça outro.'),
+  'link-other-browser': t('Este link precisa ser aberto no mesmo navegador em que você pediu a entrada. Peça outro por aqui.'),
+  'code-invalid': t('Código do e-mail inválido ou vencido. Confira ou peça outro.'),
+  'email-refused': t('Não foi possível enviar para este e-mail. Confira o endereço ou fale com quem convidou você.'),
+  'too-many': t('Muitos pedidos em pouco tempo. Espere um pouco e tente de novo.'),
+  // Also the answer for a suspended e-mail: the server sends the same code on purpose.
+  'invite-invalid': t('Convite inválido, vencido ou já usado. Confira o código ou fale com quem convidou você.'),
+  'adults-only': t('O piloto é só para pessoas com 18 anos ou mais.'),
+  'rules-required': t('É preciso aceitar as regras de uso para entrar.'),
+  'already-member': t('Esta conta já entrou no piloto.'),
+  'handle-taken': t('Este nome de usuário já está em uso. Escolha outro.'),
+  'handle-invalid': t('O nome de usuário precisa ter de 3 a 30 letras minúsculas, números, pontos ou sublinhados, e começar e terminar com letra ou número.'),
+  'name-invalid': t('O nome precisa ter de 2 a 40 caracteres.'),
+  'last-admin': t('Você é a única pessoa administradora. Passe essa função a alguém antes de excluir a conta.'),
+  'not-allowed': t('Sua conta não tem permissão para isso.'),
+  unknown: t('Não foi possível concluir. Tente de novo.'),
+}
+export type AccountErrorCode = keyof typeof messages
+
+export class AccountError extends Error {
+  readonly code: AccountErrorCode
+  constructor(code: AccountErrorCode) {
+    super(messages[code])
+    this.name = 'AccountError'
+    this.code = code
+  }
+}
+
+const databaseCodes: Record<string, AccountErrorCode> = {
+  OLIMPO_NOT_ALLOWED: 'not-allowed',
+  OLIMPO_ADULTS_ONLY: 'adults-only',
+  OLIMPO_RULES_REQUIRED: 'rules-required',
+  OLIMPO_ALREADY_MEMBER: 'already-member',
+  OLIMPO_INVALID_INVITE: 'invite-invalid',
+  OLIMPO_LAST_ADMIN: 'last-admin',
+  OLIMPO_TOO_FAST: 'too-many',
+}
+const authCodes: Record<string, AccountErrorCode> = {
+  otp_expired: 'link-invalid',
+  flow_state_expired: 'link-invalid',
+  flow_state_not_found: 'link-invalid',
+  bad_code_verifier: 'link-other-browser',
+  email_address_invalid: 'email-refused',
+  email_address_not_authorized: 'email-refused',
+  validation_failed: 'email-refused',
+  signup_disabled: 'email-refused',
+  over_email_send_rate_limit: 'too-many',
+  over_request_rate_limit: 'too-many',
+}
+
+/** Error of the sign-in part of the server (Supabase Auth). */
+export const authError = (status: number, code = ''): AccountError =>
+  new AccountError(authCodes[code] ?? (status === 429 ? 'too-many' : status >= 500 ? 'server-unavailable' : 'unknown'))
+
+/** Error of the database part: our OLIMPO_ codes, or a rule of a table. */
+export function databaseError(status: number, code = '', message = ''): AccountError {
+  if (databaseCodes[message]) return new AccountError(databaseCodes[message])
+  if (message.includes('profiles_handle_key')) return new AccountError('handle-taken')
+  if (message.includes('profiles_handle_check')) return new AccountError('handle-invalid')
+  if (message.includes('profiles_display_name_check')) return new AccountError('name-invalid')
+  // The account was deleted on another device and this one still had its session.
+  if (code === '23503') return new AccountError('session-expired')
+  return new AccountError(status === 429 ? 'too-many' : status >= 500 ? 'server-unavailable' : 'unknown')
+}

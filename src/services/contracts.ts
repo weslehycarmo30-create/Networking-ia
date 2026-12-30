@@ -100,3 +100,24 @@ export type OlimpoServices = {
   safety: SafetyService
   demoState: DemoStateService
 }
+
+// OLIMPO-112: the person's account on the pilot server. The first contract that waits for the network,
+// so every method returns a promise; failures are AccountError (src/services/account-errors.ts).
+// It does not exist in the demo. The other contracts stay synchronous until their data goes to the server.
+export type AccountProfile = { handle: string; displayName: string; avatarId: Avatar['id'] }
+export type AccountState =
+  | { status: 'signed-out' }
+  | { status: 'needs-invite'; email: string }
+  | { status: 'active'; email: string; role: 'participant' | 'moderator' | 'admin'; profile: AccountProfile }
+  | { status: 'suspended'; email: string }
+
+export interface AccountService {
+  /** Who is signed in. Also finishes the sign-in when the page was opened by the e-mail link. */
+  load(): Promise<AccountState>
+  requestSignIn(email: string): Promise<void>
+  confirmCode(email: string, code: string): Promise<AccountState>
+  redeemInvite(input: { code: string; handle: string; displayName: string; avatarId: Avatar['id']; isAdult: boolean; rulesVersion: number }): Promise<AccountState>
+  /** Always signs out on this device, even without a connection. */
+  signOut(): Promise<void>
+  deleteAccount(): Promise<void>
+}
