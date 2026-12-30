@@ -2,7 +2,7 @@
 // supabase/migrations decide who can read and do each thing; this file only asks and translates.
 import type { ReportReason, ReportTargetType } from '../domain/models'
 import { AccountError } from './account-errors'
-import type { Role, StaffAction, StaffMember, StaffReport, StaffService } from './contracts'
+import type { OpenInvite, Role, StaffAction, StaffMember, StaffReport, StaffService } from './contracts'
 import { memberColumns, toMember, type MemberRow } from './supabase-community'
 import type { SupabaseClient } from './supabase-client'
 
@@ -65,5 +65,10 @@ export function createSupabaseStaff({ database }: SupabaseClient): StaffService 
       })
     },
     async createInvite(days) { return await database('/rpc/create_invite', { body: { days } }) as string },
+    async listOpenInvites() {
+      const invites = await rows<{ id: string; role: Role; created_at: string; expires_at: string; creator: MemberRow | null }>('invite_codes', { select: `id,role,created_at,expires_at,creator:profiles!invite_codes_created_by_fkey(${memberColumns})`, used_at: 'is.null', expires_at: `gt.${new Date().toISOString()}`, order: 'created_at.desc,id.desc', limit: String(STAFF_PAGE) })
+      return invites.map((row): OpenInvite => ({ id: row.id, role: row.role, createdAt: row.created_at, expiresAt: row.expires_at, creator: row.creator && toMember(row.creator) }))
+    },
+    async cancelInvite(inviteId) { await database('/rpc/cancel_invite', { body: { invite_id: inviteId } }) },
   }
 }

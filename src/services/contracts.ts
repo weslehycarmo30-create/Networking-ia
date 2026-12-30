@@ -186,6 +186,7 @@ export type StaffAction = {
   /** Only for actions on a person. */
   person: Member | null
 }
+export type OpenInvite = { id: string; role: Role; createdAt: string; expiresAt: string; creator: Member | null }
 export interface StaffService {
   /** Oldest first, at most STAFF_PAGE: closing some shows the next ones. */
   listOpenReports(): Promise<StaffReport[]>
@@ -197,4 +198,7 @@ export interface StaffService {
   listActions(): Promise<StaffAction[]>
   /** The code comes once: the server keeps only its hash. */
   createInvite(days: number): Promise<string>
+  /** Not used and not expired, from every administrator. */
+  listOpenInvites(): Promise<OpenInvite[]>
+  cancelInvite(inviteId: string): Promise<void>
 }

@@ -261,3 +261,85 @@ begin
   perform t.is('used codes stay used', (select count(*)::text from public.invite_codes where used_by is null and used_at is not null), '5');
   raise notice 'ALL RULES HOLD';
 end $test$;
+
+-- OLIMPO-114: a report about somebody of the staff, and cancelling invites. Other people, same rules.
+insert into auth.users (id, email)
+select ('00000000-0000-4000-8000-0000000000' || n)::uuid, 'pessoa' || n || '@example.test' from generate_series(11, 15) n;
+insert into public.profiles (id, handle, display_name)
+select ('00000000-0000-4000-8000-0000000000' || n)::uuid, 'equipe' || n, 'Equipe ' || n from generate_series(11, 14) n;
+insert into public.memberships (user_id, role, rules_version)
+select ('00000000-0000-4000-8000-0000000000' || n)::uuid, case n when 11 then 'admin' when 14 then 'participant' else 'moderator' end, 1 from generate_series(11, 14) n;
+
+do $test$
+declare
+  boss uuid := '00000000-0000-4000-8000-000000000011';
+  max uuid := '00000000-0000-4000-8000-000000000012';
+  nina uuid := '00000000-0000-4000-8000-000000000013';
+  pat uuid := '00000000-0000-4000-8000-000000000014';
+  newcomer uuid := '00000000-0000-4000-8000-000000000015';
+  msg uuid := '00000000-0000-4000-9000-000000000011';
+  about_msg text; about_profile text; about_boss text; own text; code text; invite text;
+  find text := 'select count(id) from public.reports where id = %L';
+  copy text := 'select count(*) from public.report_evidence where report_id = %L';
+  finish text := 'select public.close_report(%L, ''dismissed'')::text';
+begin
+  -- Only these are staff here, so "nobody else could do it" is under control.
+  update public.memberships set role = 'participant' where user_id not in (boss, max, nina, pat);
+  perform t.is('max writes', t.run(max, format('with x as (insert into public.messages (id, room_id, author_id, body) values (%L, ''ares'', %L, ''Ofensa'') returning 1) select count(*) from x', msg, max)), '1');
+  about_msg := t.run(pat, format('select public.submit_report(''message'', %L, ''harassment'')', msg));
+  about_profile := t.run(pat, format('select public.submit_report(''profile'', %L, ''other'')', max));
+  about_boss := t.run(pat, format('select public.submit_report(''profile'', %L, ''other'')', boss));
+
+  foreach own in array array[about_msg, about_profile] loop
+    perform t.is('who is reported does not find the report', t.run(max, format(find, own)), '0');
+    perform t.is('nor the copy', t.run(max, format(copy, own)), '0');
+    perform t.is('nor closes it', t.run(max, format(finish, own)), 'ERR OLIMPO_NOT_ALLOWED');
+    perform t.is('another moderator finds it', t.run(nina, format(find, own)), '1');
+    perform t.is('with the copy', t.run(nina, format(copy, own)), '1');
+    perform t.is('who reported still finds theirs', t.run(pat, format(find, own)), '1');
+  end loop;
+  perform t.is('same answer as for a report that does not exist', t.run(max, format(finish, gen_random_uuid())), 'ERR OLIMPO_NOT_ALLOWED');
+  perform t.is('max still sees the one about somebody else', t.run(max, format(find, about_boss)), '1');
+  perform t.is('an administrator is no exception', t.run(boss, format(find, about_boss)), '0');
+  perform t.is('nor when closing', t.run(boss, format(finish, about_boss)), 'ERR OLIMPO_NOT_ALLOWED');
+
+  -- Hiding the proof does not work.
+  perform t.is('max edits the message', t.run(max, format('select public.edit_message(%L, ''Bom dia'')::text', msg)), '');
+  perform t.is('and removes it', t.run(max, format('select public.remove_message(%L)::text', msg)), '');
+  perform t.is('the copy is the original', t.run(nina, format('select content from public.report_evidence where report_id = %L', about_msg)), 'Ofensa');
+
+  -- The log.
+  perform t.is('nina closes it', t.run(nina, format(finish, about_msg)), '');
+  perform t.is('max does not see that in the log', t.run(max, format('select count(*) from public.moderation_log where target_id = %L', about_msg)), '0');
+  perform t.is('the others do', t.run(boss, format('select count(*) from public.moderation_log where target_id = %L', about_msg)), '1');
+  perform t.is('max closes the one about the boss', t.run(max, format(finish, about_boss)), '');
+  perform t.is('the boss does not see that either', t.run(boss, format('select count(*) from public.moderation_log where target_id = %L', about_boss)), '0');
+  perform t.is('nor the closed report', t.run(boss, format(find, about_boss)), '0');
+
+  -- Who reported.
+  own := t.run(nina, format('select public.submit_report(''profile'', %L, ''spam'')', pat));
+  perform t.is('nina leaves her report to somebody else', t.run(nina, format(finish, own)), 'ERR OLIMPO_OWN_REPORT');
+  perform t.is('nobody else is left', t.run(boss, format('select public.set_suspended(%L, true)::text', max)), '');
+  update public.memberships set status = 'suspended' where user_id = boss;
+  perform t.is('then nina closes her own', t.run(nina, format(finish, own)), '');
+  own := t.run(nina, format('select public.submit_report(''profile'', %L, ''spam'')', boss));
+  update public.memberships set status = 'active' where user_id = boss;
+  perform t.is('the reported one does not count as somebody else', t.run(nina, format(finish, own)), '');
+
+  -- Cancelling an invite.
+  code := t.run(boss, 'select public.create_invite(7)');
+  select id::text into invite from public.invite_codes where created_by = boss;
+  perform t.is('moderator reads no invite', t.run(nina, 'select count(id) from public.invite_codes'), '0');
+  perform t.is('moderator cancels nothing', t.run(nina, format('select public.cancel_invite(%L)', invite)), 'ERR OLIMPO_NOT_ALLOWED');
+  perform t.is('participant cancels nothing', t.run(pat, format('select public.cancel_invite(%L)', invite)), 'ERR OLIMPO_NOT_ALLOWED');
+  perform t.is('nobody deletes directly', t.run(boss, 'delete from public.invite_codes'), 'ERR permission denied%');
+  perform t.is('administrator cancels', t.run(boss, format('select public.cancel_invite(%L)::text', invite)), '');
+  perform t.is('the code stops working', t.run(newcomer, format('select public.redeem_invite(%L, ''novo'', ''Novo'', ''explorer'', true, 1)', code)), 'ERR OLIMPO_INVALID_INVITE');
+  perform t.is('not twice', t.run(boss, format('select public.cancel_invite(%L)', invite)), 'ERR OLIMPO_NOT_ALLOWED');
+  code := private.new_invite('participant', 7, null);
+  select id::text into invite from public.invite_codes where code_hash = private.hash_code(code);
+  perform t.is('an invite of nobody is seen too', t.run(boss, format('select count(id) from public.invite_codes where id = %L', invite)), '1');
+  perform t.is('somebody uses it', t.run(newcomer, format('select public.redeem_invite(%L, ''novo'', ''Novo'', ''explorer'', true, 1)::text', code)), '');
+  perform t.is('a used one stays', t.run(boss, format('select public.cancel_invite(%L)', invite)), 'ERR OLIMPO_NOT_ALLOWED');
+  raise notice 'ALL REPORT RULES HOLD';
+end $test$;

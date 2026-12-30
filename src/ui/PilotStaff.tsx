@@ -1,10 +1,10 @@
 // OLIMPO-114: the screen of moderators and administrators. It hides what does not apply to the person
 // (src/services/staff-rules.ts); the database refuses it anyway.
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { territories } from '../data/territories'
 import { getLocale, t } from '../i18n/index'
 import { AccountError } from '../services/account-errors'
-import type { CommunityService, Member, Role, StaffAction, StaffMember, StaffReport, StaffService } from '../services/contracts'
+import type { CommunityService, Member, OpenInvite, Role, StaffAction, StaffMember, StaffReport, StaffService } from '../services/contracts'
 import { canChangeRole, canSuspend } from '../services/staff-rules'
 import { STAFF_MEMBERS, STAFF_PAGE } from '../services/supabase-staff'
 import type { Confirmation } from './PilotConfirm'
@@ -16,7 +16,8 @@ const tabNames: Record<StaffTab, string> = { reports: t('Denúncias'), members: 
 const formatDate = (value: string) => new Intl.DateTimeFormat(getLocale(), { dateStyle: 'short', timeStyle: 'short' }).format(new Date(value))
 const roomName = (id: string) => territories.find((room) => room.id === id)?.name ?? id
 
-function InviteForm({ staff, explain }: { staff: StaffService; explain: (failure: unknown) => string }) {
+/** `children` waits while a code is on the screen: cancelling it there would leave a dead code to be sent. */
+function InviteForm({ staff, onCreated, explain, children }: { staff: StaffService; onCreated: () => void; explain: (failure: unknown) => string; children: ReactNode }) {
   const [days, setDays] = useState(7)
   const [code, setCode] = useState('')
   const [copied, setCopied] = useState(false)
@@ -27,7 +28,7 @@ function InviteForm({ staff, explain }: { staff: StaffService; explain: (failure
     if (busy) return
     setBusy(true)
     setError('')
-    try { setCode(await staff.createInvite(days)); setCopied(false) } catch (failure) { setError(explain(failure)) } finally { setBusy(false) }
+    try { setCode(await staff.createInvite(days)); setCopied(false); onCreated() } catch (failure) { setError(explain(failure)) } finally { setBusy(false) }
   }
   // Without permission to copy, the code is still on the screen to be selected.
   const copy = () => { void navigator.clipboard?.writeText(code).then(() => setCopied(true), () => undefined) }
@@ -38,13 +39,13 @@ function InviteForm({ staff, explain }: { staff: StaffService; explain: (failure
     <div role="status">{copied && <p className="pilot-notice">{t('Código copiado.')}</p>}</div>
     <div className="pilot-actions"><button type="button" autoFocus onClick={copy}>{t('Copiar código')}</button><button type="button" onClick={() => setCode('')}>{t('Já guardei o código')}</button></div>
   </section>
-  return <form className="pilot-form" onSubmit={create}>
+  return <><form className="pilot-form" onSubmit={create}>
     <p>{t('O convite é sempre para participante. Para dar outra função, mude-a em Membros depois que a pessoa entrar.')}</p>
     <label htmlFor="invite-days">{t('Validade')}</label>
     <select id="invite-days" value={days} onChange={(event) => setDays(Number(event.target.value))}>{[3, 7, 30].map((value) => <option key={value} value={value}>{t('{days} dias', { days: value })}</option>)}</select>
     <div role="alert">{error && <p className="pilot-error">{error}</p>}</div>
     <div className="pilot-actions"><button type="submit" className="primary-button" disabled={busy}>{busy ? t('Criando…') : t('Criar convite')}</button></div>
-  </form>
+  </form>{children}</>
 }
 
 export default function PilotStaff({ staff, community, me, tab, explain, onTab, onRecheck, onConfirm, onNotice, onOpenProfile }: {
@@ -62,6 +63,7 @@ export default function PilotStaff({ staff, community, me, tab, explain, onTab, 
   const [reports, setReports] = useState<StaffReport[] | null>(null)
   const [members, setMembers] = useState<StaffMember[] | null>(null)
   const [actions, setActions] = useState<StaffAction[] | null>(null)
+  const [invites, setInvites] = useState<OpenInvite[] | null>(null)
   const [search, setSearch] = useState('')
   const [error, setError] = useState('')
   const latest = useRef(0)
@@ -75,6 +77,7 @@ export default function PilotStaff({ staff, community, me, tab, explain, onTab, 
       if (tab === 'reports') await staff.listOpenReports().then(show(setReports))
       else if (tab === 'members') await staff.listMembers().then(show(setMembers))
       else if (tab === 'log') await staff.listActions().then(show(setActions))
+      else await staff.listOpenInvites().then(show(setInvites))
     } catch (failure) { if (turn === latest.current) setError(explain(failure)) }
   }, [staff, tab, explain])
   useEffect(() => { void load(); return () => { latest.current += 1 } }, [load])
@@ -105,6 +108,11 @@ export default function PilotStaff({ staff, community, me, tab, explain, onTab, 
     text: status === 'resolved' ? t('Use quando a equipe já tomou a providência. A denúncia sai da lista e não pode ser reaberta.') : t('Use quando não houve quebra das regras. A denúncia sai da lista e não pode ser reaberta.'),
     action: t('Encerrar'),
   }, () => staff.closeReport(report.id, status), t('Denúncia encerrada.'))
+  const cancelInvite = (invite: OpenInvite) => confirm({
+    title: t('Cancelar este convite?'),
+    text: t('Convite de {role}, criado em {date}. O código deixa de funcionar na hora, e isso não pode ser desfeito.', { role: roleNames[invite.role], date: formatDate(invite.createdAt) }),
+    action: t('Cancelar convite'),
+  }, () => staff.cancelInvite(invite.id), t('Convite cancelado.'))
   const removeMessage = (report: StaffReport) => confirm({
     title: t('Remover a mensagem de {name}?', { name: report.author?.displayName ?? '' }),
     text: t('Ela sai da sala para todos, e isso não pode ser desfeito. O texto removido fica no registro da equipe. A denúncia continua aberta até você encerrar.'),
@@ -115,7 +123,7 @@ export default function PilotStaff({ staff, community, me, tab, explain, onTab, 
   const suspendButton = (person: StaffMember) => canSuspend(me, person) && <button type="button" onClick={() => suspend(person)}>{person.suspended ? t('Reativar') : t('Suspender')}</button>
   const term = search.trim().toLocaleLowerCase()
   const found = (members ?? []).filter((person) => `${person.displayName} @${person.handle}`.toLocaleLowerCase().includes(term))
-  const loading = tab === 'reports' ? !reports : tab === 'members' ? !members : tab === 'log' ? !actions : false
+  const loading = tab === 'reports' ? !reports : tab === 'members' ? !members : tab === 'log' ? !actions : !invites
 
   const describe = (item: StaffAction) => {
     const name = item.person ? `${item.person.displayName} @${item.person.handle}` : t('conta excluída')
@@ -138,8 +146,6 @@ export default function PilotStaff({ staff, community, me, tab, explain, onTab, 
       {reports.length === 0 && <p>{t('Nenhuma denúncia aberta.')}</p>}
       {reports.length === STAFF_PAGE && <p>{t('Aqui estão as {count} mais antigas. Ao encerrar algumas, aparecem as próximas.', { count: STAFF_PAGE })}</p>}
       {reports.map((report) => {
-        // Who was reported should not judge the report, nor learn here who made it.
-        if (report.author?.id === me.id) return <article key={report.id} className="pilot-card"><h2>{t('Denúncia sobre você')}</h2><p>{t('Outra pessoa da equipe precisa cuidar dela.')}</p></article>
         const reason = reasons.find((item) => item.value === report.reason)?.label ?? report.reason
         return <article key={report.id} className="pilot-card">
           <h2>{reason}</h2>
@@ -180,6 +186,14 @@ export default function PilotStaff({ staff, community, me, tab, explain, onTab, 
       <ul className="pilot-people">{actions.map((item) => <li key={item.id}><div>{describe(item)}{item.action === 'remove_message' && <blockquote className="pilot-copy">{item.detail}</blockquote>}<small><time dateTime={item.createdAt}>{formatDate(item.createdAt)}</time> · {item.actor ? `${item.actor.displayName} @${item.actor.handle}` : t('conta excluída')}</small></div></li>)}</ul>
     </>}
 
-    {tab === 'invite' && me.role === 'admin' && <InviteForm staff={staff} explain={explain} />}
+    {tab === 'invite' && me.role === 'admin' && <InviteForm staff={staff} explain={explain} onCreated={() => void load()}>
+      {invites && <>
+        <h2>{t('Convites ainda não usados')}</h2>
+        {invites.length === 0 ? <p>{t('Nenhum convite esperando uso.')}</p> : <ul className="pilot-people">{invites.map((invite) => <li key={invite.id}>
+          <div>{t('Criado em {date}', { date: formatDate(invite.createdAt) })}<small>{roleNames[invite.role]} · {t('vence em {date}', { date: formatDate(invite.expiresAt) })}{invite.creator && ` · ${invite.creator.displayName} @${invite.creator.handle}`}</small></div>
+          <div className="pilot-message-actions"><button type="button" onClick={() => cancelInvite(invite)}>{t('Cancelar convite')}</button></div>
+        </li>)}</ul>}
+      </>}
+    </InviteForm>}
   </main>
 }

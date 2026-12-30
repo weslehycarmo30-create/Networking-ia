@@ -20,6 +20,7 @@ function setup(me: 'ana' | 'mod' | 'admin') {
   const report = (id: string, more: Row = {}) => ({ id, target_type: 'message', target_id: 'm1', reason: 'scam', note: null, created_at: at, status: 'open', reporter: 'ana' as string | null, author: 'bia' as string | null, content: 'golpe', ...more })
   const reports = [report('r1')]
   const log: Row[] = []
+  const invites = [{ id: 'i1', role: 'participant', created_at: at, expires_at: at, creator: null as Row | null }]
   const requests: URL[] = []
   const state = { offline: false }
   const role = () => people.get(me)?.status === 'active' ? people.get(me)?.role : undefined
@@ -31,14 +32,15 @@ function setup(me: 'ana' | 'mod' | 'admin') {
     const done = (action: string, target_id: unknown, detail = '') => { log.unshift({ id: `l${log.length}`, action, target_id, detail, created_at: at, actor: person(me) }); return { status: 204 } }
     switch (url.pathname.replace('/rest/v1/', '')) {
       // Policy "own reports, or staff"; the copy is only for the staff.
-      case 'reports': return { status: 200, body: reports.filter((item) => item.status === 'open' && (staff() || item.reporter === me)).map(({ reporter, author, content, ...rest }) => ({ ...rest, reporter: reporter && person(reporter), evidence: staff() ? { content, author: author && { ...person(author), membership: people.get(author) } } : null })) }
+      case 'reports': return { status: 200, body: reports.filter((item) => item.status === 'open' && item.author !== me && (staff() || item.reporter === me)).map(({ reporter, author, content, ...rest }) => ({ ...rest, reporter: reporter && person(reporter), evidence: staff() ? { content, author: author && { ...person(author), membership: people.get(author) } } : null })) }
       case 'messages': return { status: 200, body: role() ? [...messages.values()].filter((item) => ids.includes(item.id)) : [] }
       case 'profiles': return { status: 200, body: ids.filter((id) => people.has(id)).map(person) }
       case 'memberships': return { status: 200, body: [...people].filter(([id]) => staff() || id === me).map(([id, member]) => ({ ...member, person: person(id) })) }
-      case 'moderation_log': return { status: 200, body: staff() ? log : [] }
+      case 'moderation_log': return { status: 200, body: staff() ? log.filter((item) => !reports.some((row) => row.id === item.target_id && row.author === me)) : [] }
       case 'rpc/close_report': {
         const found = reports.find((item) => item.id === body.report_id && item.status === 'open')
-        if (!staff() || !found) return refuse
+        if (!staff() || !found || found.author === me) return refuse
+        if (found.reporter === me && [...people].some(([id, item]) => id !== me && id !== found.author && item.role !== 'participant' && item.status === 'active')) return { status: 403, body: { code: '42501', message: 'OLIMPO_OWN_REPORT' } }
         found.status = String(body.new_status)
         return done('close_report', found.id, found.status)
       }
@@ -61,6 +63,13 @@ function setup(me: 'ana' | 'mod' | 'admin') {
         return done('set_role', target, found.role)
       }
       case 'rpc/create_invite': return role() === 'admin' ? { status: 200, body: 'AAAA-BBBB-CCCC-DDDD' } : refuse
+      case 'invite_codes': return { status: 200, body: role() === 'admin' ? invites : [] }
+      case 'rpc/cancel_invite': {
+        const index = invites.findIndex((item) => item.id === body.invite_id)
+        if (role() !== 'admin' || index < 0) return refuse
+        invites.splice(index, 1)
+        return { status: 204 }
+      }
       default: return { status: 404 }
     }
   }
@@ -126,6 +135,24 @@ describe('denúncias', () => {
   })
 })
 
+describe('denúncia que envolve a própria equipe', () => {
+  it('quem é alvo não a recebe, não a encerra e não a vê no registro', async () => {
+    const s = setup('mod')
+    s.reports.splice(0, 1, s.report('r1', { author: 'mod' }))
+    assert.deepEqual(await s.staff.listOpenReports(), [])
+    await fails(s.staff.closeReport('r1', 'dismissed'), 'not-allowed')
+    assert.deepEqual(await s.staff.listActions(), [])
+  })
+
+  it('quem denunciou recebe uma explicação própria, a menos que esteja só', async () => {
+    const s = setup('mod')
+    s.reports.splice(0, 1, s.report('r1', { reporter: 'mod' }))
+    await fails(s.staff.closeReport('r1', 'resolved'), 'own-report')
+    s.people.set('admin', { role: 'admin', status: 'suspended' })
+    await s.staff.closeReport('r1', 'resolved')
+  })
+})
+
 describe('participante não tem acesso', () => {
   it('nem à lista, mesmo com uma denúncia própria aberta', async () => {
     const s = setup('ana')
@@ -167,6 +194,22 @@ describe('moderador e administrador', () => {
     assert.equal(await s.staff.createInvite(7), 'AAAA-BBBB-CCCC-DDDD')
     await fails(s.staff.setRole('admin', 'participant'), 'not-allowed')
     assert.deepEqual((await s.staff.listActions()).map((item) => [item.action, item.person?.id, item.detail]), [['suspend', 'mod', ''], ['set_role', 'bia', 'moderator']])
+  })
+
+  it('administrador vê e cancela um convite não usado, uma vez só; moderador não', async () => {
+    const s = setup('admin')
+    assert.deepEqual((await s.staff.listOpenInvites()).map((item) => [item.id, item.role, item.creator]), [['i1', 'participant', null]])
+    const { searchParams } = s.requests[0]
+    assert.equal(searchParams.get('used_at'), 'is.null')
+    assert.match(searchParams.get('expires_at') ?? '', /^gt\.\d{4}-/)
+    // The hash is refused by the database, so it is never asked for.
+    assert.doesNotMatch(searchParams.get('select') ?? '', /\*|code_hash/)
+    await s.staff.cancelInvite('i1')
+    assert.deepEqual(await s.staff.listOpenInvites(), [])
+    await fails(s.staff.cancelInvite('i1'), 'not-allowed')
+    const moderator = setup('mod')
+    assert.deepEqual(await moderator.staff.listOpenInvites(), [])
+    await fails(moderator.staff.cancelInvite('i1'), 'not-allowed')
   })
 
   it('a tela só oferece o que o banco aceita', async () => {
