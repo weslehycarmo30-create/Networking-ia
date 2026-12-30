@@ -80,10 +80,21 @@ Deixe a internet, o convite e a saída por último: entrar de novo gasta outro e
 
 Sem isso, **ninguém além de você consegue entrar**. Não resolva colocando a outra pessoa na organização do Supabase: ela passaria a ter acesso ao painel do projeto, onde os dados ficam.
 
-1. **Escolha um serviço de envio.** O Supabase cita Resend, Brevo, AWS SES, Postmark, SendGrid e ZeptoMail. Confira o preço, o limite grátis e se ele exige um **domínio próprio**, o que é comum.
-2. **Crie a conta e valide o remetente** como o serviço pedir (SPF e DKIM, no caso de domínio).
-3. **Desligue o rastreamento de links** no serviço. Ele altera o link de entrada, que deixa de funcionar.
-4. **Preencha os dados** em <https://supabase.com/dashboard/project/_/auth/smtp>: servidor, porta, usuário, senha e remetente. Digite a senha só ali. O limite passa a 30 e-mails por hora.
+Decidido em 30/12/2026: por enquanto, **só opções grátis, sem domínio próprio**. O caminho é uma conta Gmail usada apenas para o piloto.
+
+1. **Crie uma conta Gmail nova**, só para isso. Não use a sua: os convidados veem o endereço do remetente, e a senha do passo 3 dá acesso à caixa de e-mail inteira.
+2. **Ligue a verificação em duas etapas** nessa conta. O passo 3 depende dela.
+3. **Crie uma senha de app** em <https://myaccount.google.com/apppasswords>. Ela tem 16 caracteres e deixa de valer se você trocar a senha da conta.
+4. **Preencha os dados** em <https://supabase.com/dashboard/project/_/auth/smtp>. Digite a senha só ali.
+
+   | Campo | Valor |
+   |---|---|
+   | Servidor | `smtp.gmail.com` |
+   | Porta | `465` (se falhar, `587`) |
+   | Usuário e e-mail do remetente | o endereço completo da conta nova |
+   | Senha | a senha de app, sem espaços |
+   | Nome do remetente | OLIMPO |
+
 5. **Mude os modelos de e-mail** em <https://supabase.com/dashboard/project/_/auth/templates>. No plano gratuito, isso só é liberado depois do SMTP. Em **Confirm sign up** e em **Magic link or OTP**, mantenha o link e acrescente:
 
    ```html
@@ -91,7 +102,9 @@ Sem isso, **ninguém além de você consegue entrar**. Não resolva colocando a 
    ```
 
    O código é a única entrada no Android. Também ajuda quando o programa de e-mail abre o link sozinho e o gasta.
-6. **Teste** com um segundo e-mail seu, que não seja da organização. Entre pelo código, numa janela anônima. Pode parar na tela do convite: isso já prova o envio.
+6. **Teste** com um segundo e-mail seu, que não seja da organização. Entre pelo código, numa janela anônima. Pode parar na tela do convite: isso já prova o envio. Se não chegar, olhe também o spam.
+
+**Limites deste caminho:** o Supabase passa a 30 e-mails por hora, e o Gmail aceita até 500 por dia, o que sobra para um piloto pequeno. O Google não recomenda senhas de app em geral e pode bloquear a conta se estranhar o uso. A documentação do Supabase descreve o Gmail pago; no gratuito, quem confirma é o teste do passo 6. Para abrir a mais gente, troque por um domínio próprio com um serviço de envio, e desligue nele o rastreamento de links, que estraga o link de entrada.
 
 ## Etapa 3: chamar a segunda pessoa da equipe
 
@@ -99,15 +112,18 @@ Faça isso **antes de qualquer participante**. Uma denúncia sobre a única pess
 
 ### Antes, dois preparos
 
-1. **O endereço do piloto.** Decidido em 30/12/2026: o piloto terá **endereço separado**, e a demonstração continua onde está. Falta escolher a hospedagem e publicar.
+1. **O endereço do piloto.** Decidido em 30/12/2026: o piloto terá **endereço separado**, e a demonstração continua onde está. Por enquanto será um endereço grátis `….pages.dev`, da Cloudflare.
    - Use um endereço com outro domínio, não outra página de `weslehycarmo30-create.github.io`. Páginas do mesmo domínio dividem o armazenamento do navegador, onde fica a sessão de quem entrou.
-   - Um domínio próprio serve para o site e também para o remetente dos e-mails da Etapa 2.
    - Com os dois valores da Etapa 1 definidos na mesma janela, gere os arquivos no PowerShell. Eles ficam em `dist-piloto`, que não vai para o repositório:
 
      ```powershell
      npm run build -- --base=/ --outDir dist-piloto
      ```
 
+   - Confira que `dist-piloto` abre "Entrar no piloto" antes de publicar: rode `npx vite preview --base=/ --outDir dist-piloto` e abra o endereço que aparecer.
+   - Crie uma conta grátis em <https://dash.cloudflare.com/sign-up>. Em **Workers & Pages**, escolha **Create application › Get started › Drag and drop your files**, dê um nome ao projeto e arraste a pasta `dist-piloto`. O nome vira o endereço: `https://NOME.pages.dev/`.
+   - Para atualizar o piloto, gere a pasta de novo e use **Create a new deployment** no mesmo projeto. Ele não se atualiza sozinho, como a demonstração faz.
+   - O endereço é público. Quem abrir vê a tela de entrada, mas só entra com convite.
    - Depois de publicar, coloque o endereço em **Site URL** e em **Redirect URLs**, com a `/` no fim, e tire `localhost` do **Site URL**.
 2. **Quem é a pessoa.** Ela vai ler todas as denúncias, com a cópia e o nome de quem denunciou.
 
