@@ -1,11 +1,22 @@
 # Servidor do piloto (Supabase)
 
-**Estado:** o banco está escrito e testado, mas **não foi aplicado em lugar nenhum**. O projeto `olimpo-piloto` já existe no Supabase (São Paulo, plano gratuito) e está vazio. O app publicado continua sendo só a demonstração local.
+**Estado em 29/12/2026:** a primeira migração está aplicada no projeto `olimpo-piloto` do Supabase (São Paulo, plano gratuito). A segunda **ainda não**. Não há contas, convites nem mensagens lá. O app publicado continua sendo só a demonstração local.
 
 ## O que já existe
 
 - `supabase/migrations/`: tabelas e regras de acesso das decisões D-01, D-02 e D-05.
 - `supabase/tests/pilot_rules.sql`: confere, com contas fictícias, quem pode fazer o quê. Roda no GitHub (`database.yml`) num Postgres descartável.
+
+### Migrações
+
+| Arquivo | O que faz | No `olimpo-piloto` |
+|---|---|---|
+| `20261229120000_pilot_foundation.sql` | A base | **Aplicada.** Registrada lá como `20261230022431`, nome `pilot_foundation` |
+| `20261230120000_message_changes.sql` | `messages.updated_at`, para as salas buscarem só o que mudou | **Não aplicada.** Precisa de um "sim" próprio do proprietário, antes de ligar o app ao servidor: sem ela, as salas não abrem |
+
+- **Não alterar um arquivo já aplicado.** Toda mudança no banco é um arquivo novo, aplicado só com um novo "sim".
+- **Não reaplicar a primeira.** O número registrado no servidor é o da hora da aplicação e difere do nome do arquivo, mas o conteúdo é o mesmo (md5 `a2016423db6bb72565176885c6b54ce3`, com quebras de linha LF). Compare pelo **nome**, não pelo número.
+- **Não usar `supabase db push`** neste projeto enquanto os números diferirem: a ferramenta compara números e trataria a primeira como pendente. Aplique só o arquivo novo e confira a lista de migrações antes e depois. Se um dia for preciso usar a ferramenta, acerte antes o registro com `supabase migration repair`, que muda só o histórico, também com o "sim" do proprietário.
 
 | Decisão | Como o banco garante |
 |---|---|
@@ -17,13 +28,14 @@ Também já estão no banco: bloqueio entre pessoas, denúncias, remoção de me
 
 ## O que falta
 
-1. **Aplicar a migração** no projeto `olimpo-piloto` (precisa do "sim" do proprietário) e rodar a verificação de segurança do Supabase.
+1. **Aplicar a segunda migração** (`message_changes`), com o "sim" do proprietário, e rodar a verificação de segurança do Supabase.
 2. **Envio de e-mail para convidados.** O e-mail embutido do Supabase só envia para membros da organização e no máximo 2 mensagens por hora. Convidar outras pessoas exige um serviço de e-mail próprio (SMTP). Veja "Entrada no app".
-3. Mensagens, conexões, denúncias, telas de moderação e de códigos de convite no servidor. Os contratos dessas partes em `src/services/contracts.ts` ainda são síncronos.
-4. Encontros, avisos e preferências no servidor.
-5. **D-03, o que resta:** exportação, prazo das mensagens e prazo dos outros dados de contas ativas.
-6. **D-04:** quem responde às denúncias e em quanto tempo.
-7. Antes de convidar alguém: política de privacidade refeita para um app com contas, regras publicadas e contato oficial.
+3. Telas da equipe: denúncias abertas com a cópia, remover mensagem de outra pessoa, suspender e criar convite. O banco já tem as funções.
+4. Conexões, mensagens salvas e busca de membros nas telas do piloto. As tabelas já existem.
+5. Encontros, avisos e preferências no servidor.
+6. **D-03, o que resta:** exportação, prazo das mensagens e prazo dos outros dados de contas ativas.
+7. **D-04:** quem responde às denúncias e em quanto tempo.
+8. Antes de convidar alguém: política de privacidade refeita para um app com contas, regras publicadas e contato oficial.
 
 ## O que fica depois que uma conta é excluída (D-03, parte aprovada)
 
@@ -64,9 +76,16 @@ O app já tem as telas de entrada por e-mail, convite, conta suspensa, saída e 
 
 - **Sem as variáveis**, a compilação é a demonstração, sem nenhum código do servidor. É assim que o site é publicado hoje.
 - **Só uma delas, endereço sem https ou chave secreta** interrompem a compilação. Tudo que vai no app é público.
-- **No piloto, só a conta usa o servidor.** Perfil, conversas e conexões ainda são os da demonstração, e o app avisa isso.
 - **O link do e-mail** só funciona no navegador em que foi pedido (PKCE). Um link aberto em outro navegador não entra, e o app explica.
 - **No Android**, o link não volta para o app: a entrada é pelo código digitado.
+
+### Salas, perfis, bloqueio e denúncia
+
+- **Telas próprias.** O piloto não usa as telas da demonstração, então nenhuma pessoa, contagem ou encontro fictício aparece junto de pessoas reais. O que ainda não foi ligado fica fora das telas, e a faixa do topo diz o que falta.
+- **Mensagens novas por consulta, não em tempo real.** A sala pergunta a cada 8 segundos só o que mudou (`messages.updated_at`), e só com a página visível. Sem mudanças, a resposta é quase vazia. A cada 5 minutos relê a sala, o que também retira mensagens de contas excluídas e percebe uma suspensão. Se o servidor não responde, espera cada vez mais, até 64 segundos. Tempo real exigiria uma conexão permanente por pessoa, com limite de conexões no plano gratuito, e mais código para reconectar. Se o piloto crescer, dá para trocar só essa parte.
+- **Texto digitado.** Fica no campo até o servidor confirmar e é guardado no aparelho por sala. Sobrevive a queda de internet e a sessão vencida. É apagado quando a pessoa sai ou exclui a conta. Repetir um envio que falhou não duplica a mensagem.
+- **Bloqueio.** Esconde mensagens, reações e citações da pessoa bloqueada na tela de quem bloqueou, e as salas só abrem depois que a lista de bloqueios chega. A pessoa bloqueada ainda pode ler o que o outro escreve, porque as salas são de todos os membros (D-02). O filtro é feito no app, não no banco.
+- **Denúncia.** O app nunca pede a cópia da denúncia, e o banco a recusa a quem não é da equipe.
 
 ### O que configurar no painel antes de usar
 
@@ -76,18 +95,20 @@ O app já tem as telas de entrada por e-mail, convite, conta suspensa, saída e 
 
 ### O que só o servidor real pode provar
 
-Os testes usam um servidor simulado (`tests/pilot-account.test.ts`). Falta conferir no projeto:
+Já conferido no `olimpo-piloto` em 29/12/2026, com contas fictícias num ensaio desfeito no fim: tabelas com RLS, nada acessível sem conta, recusa de convite errado ou usado, recusa de autor falso e de autopromoção, suspensão, cópia da denúncia depois da exclusão, prazo de 90 dias e tarefa do `pg_cron` ativa. O ensaio rodou dentro do banco, não pela API nem pelo app.
+
+Os testes usam um servidor simulado (`tests/pilot-account.test.ts` e `tests/pilot-community.test.ts`). Falta conferir no projeto:
 
 - a chegada do e-mail, o retorno do link e o código, inclusive o código de um pedido feito com PKCE;
 - os códigos e textos de erro exatos do Supabase, e os limites de envio;
 - a renovação da sessão com duas abas e a saída;
 - a entrada, a recusa do e-mail suspenso e a exclusão pela API, com as permissões do projeto;
-- a limpeza agendada pelo `pg_cron`;
+- as consultas com junção (autor, reações e bloqueados) e os textos de erro da API do projeto;
 - a entrada pelo app Android.
 
 ## Primeiro administrador
 
-Depois de aplicar a migração, o proprietário roda uma vez no SQL Editor do Supabase:
+A base já está aplicada, então isto já pode ser feito. O proprietário roda uma vez no SQL Editor do Supabase:
 
 ```sql
 select private.new_invite('admin', 7, null);

@@ -24,3 +24,37 @@
 .pilot-delete{margin-top:20px;padding-top:16px;border-top:1px solid var(--line)}
 .pilot-account{margin-top:20px;font-size:14px;line-height:1.6}
 @media(max-width:680px){.pilot-entry{margin-top:18px;padding:20px 16px}}
+/* OLIMPO-113: plaza, rooms and profiles of the pilot */
+.pilot-page{width:min(100%,820px);margin:24px auto 48px;font-size:15px;line-height:1.6}
+.pilot-page h1{margin:0 0 8px;font-size:30px;line-height:1.2}.pilot-page h2{margin:18px 0 8px;font-size:17px}
+.pilot>div[role=status]>.pilot-notice{width:min(100%,820px);margin:12px auto;box-sizing:border-box}
+.pilot-rooms{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;margin-top:18px}
+.pilot-rooms>button{display:flex;gap:12px;padding:16px;border:1px solid var(--line);border-radius:5px;background:#1b282e;color:#e9e5dc;text-align:left;font-size:14px;line-height:1.5}
+.pilot-rooms>button>span:first-child{color:var(--territory);font-size:26px}
+.pilot-rooms b,.pilot-rooms small,.pilot-rooms span span,.pilot-rooms em{display:block}
+.pilot-rooms b{font-size:16px}.pilot-rooms small{color:#c4c9bf;font-size:13px}.pilot-rooms em{margin-top:6px;color:var(--aqua);font-style:normal}
+.pilot-room{width:min(100%,860px);margin:0 auto}
+.pilot-room .room-heading h1{margin:0}
+.pilot-room .chat-panel{min-height:0;margin:18px 0 40px}
+.pilot-room .message-list{max-height:62vh;min-height:220px;overflow-y:auto;overscroll-behavior:contain}
+.pilot-room .message-body p{font-size:15px;white-space:pre-wrap}.pilot-room .message-body b{font-size:14px}.pilot-room .message-body time{font-size:12px}
+.pilot-room .pilot-error{margin:10px}
+.pilot-author{min-height:32px;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;text-decoration:underline;text-underline-offset:3px;overflow-wrap:anywhere}
+.pilot-message-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:13px}
+.pilot-message-actions button,.pilot-earlier,.pilot-replying button,.pilot-blocked button:last-child{min-height:44px;padding:6px 12px;border:1px solid rgba(193,147,94,.35);border-radius:4px;background:#1c292f;color:#eadcc6;font-size:13px}
+.pilot-compose{display:grid;gap:8px;padding:14px 18px 18px;border-top:1px solid var(--line)}
+.pilot-compose label{display:flex;justify-content:space-between;font-size:14px;font-weight:600}.pilot-compose label span{color:#b3beba;font-weight:400}
+.pilot-compose textarea,.pilot-form textarea,.pilot-form>input{width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #657376;border-radius:4px;background:#101820;color:#f0e8d9;font:16px/1.5 var(--serif);resize:vertical}
+.pilot-compose .pilot-error{margin:0}
+.pilot-compose .primary-button,.pilot-page .primary-button{min-height:46px;justify-content:center;text-align:center;font-size:15px}
+.pilot-replying{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px;overflow-wrap:anywhere}
+.pilot-person{display:flex;align-items:center;gap:16px}.pilot-person>span{font-size:44px}.pilot-person p{margin:0;color:#b3beba}
+.pilot-person>div,.pilot-bio{min-width:0;overflow-wrap:anywhere}.pilot-bio{white-space:pre-wrap}
+.pilot-tags{display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0;list-style:none}.pilot-tags li{padding:5px 11px;border:1px solid rgba(193,147,94,.35);border-radius:16px;font-size:13px;overflow-wrap:anywhere}
+.pilot-form>label{display:block;margin:16px 0 6px;font-weight:600}
+.pilot-blocked{margin:0;padding:0;list-style:none}.pilot-blocked li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 0}
+.pilot button:disabled{opacity:.55;cursor:default}
+.pilot-rooms>button>span:first-child{flex:none;width:30px;text-align:center}
+.pilot-room .message-body{flex:1 1 calc(100% - 50px);max-width:calc(100% - 44px)}.pilot-room .message-reactions{flex:0 0 auto}.pilot-room .message-reactions button{min-width:44px}
+.pilot-message-actions{flex:1 1 auto}
+@media(max-width:680px){.pilot-room .room-back{margin-bottom:10px}.pilot-room .room-heading{padding:10px 12px}.pilot-room .room-heading p,.pilot-room .room-heading .eyebrow{display:none}.pilot-room .room-heading h1{font-size:21px}.pilot-room .room-icon{width:38px;height:38px;font-size:20px}.pilot-room .chat-panel{margin-top:10px}.pilot-room .message-list{max-height:48dvh;padding:10px}.pilot-room .message{max-width:100%}.pilot-compose{padding:10px 12px 14px}}

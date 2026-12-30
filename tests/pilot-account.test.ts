@@ -6,9 +6,11 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { afterEach, beforeEach, describe, it } from 'node:test'
 import { AccountError, type AccountErrorCode } from '../src/services/account-errors'
 import { readServerConfig } from '../src/services/server-config'
-import { createSupabaseAccount, SESSION_KEY, type AccountEnvironment } from '../src/services/supabase-account'
+import { createSupabaseAccount } from '../src/services/supabase-account'
+import { createSupabaseClient, SESSION_KEY, type AccountEnvironment } from '../src/services/supabase-client'
 
 const server = { url: 'https://pilot.test', publishableKey: 'sb_publishable_test' }
+const connect = (env: AccountEnvironment) => createSupabaseAccount(createSupabaseClient(server, env), env)
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')
 const page = 'https://app.test/Networking-ia/'
 
@@ -58,7 +60,7 @@ function setup() {
     now: () => state.now,
     exclusive: (task) => task(),
   }
-  const account = createSupabaseAccount(server, env)
+  const account = connect(env)
   const signIn = () => account.confirmCode('ana@example.test', '123456')
   const paths = () => calls.map((call) => call.path.split('?')[0])
   return { account, calls, replies, values, state, env, signIn, paths }
@@ -126,7 +128,7 @@ describe('entrada por e-mail', () => {
 describe('convite', () => {
   it('resgata e devolve a conta ativa', async () => {
     await s.signIn()
-    assert.deepEqual(await s.account.redeemInvite(invite), { status: 'active', email: 'ana@example.test', role: 'participant', profile: { handle: 'ana.lima', displayName: 'Ana', avatarId: 'solar' } })
+    assert.deepEqual(await s.account.redeemInvite(invite), { status: 'active', userId: 'user-1', email: 'ana@example.test', role: 'participant', profile: { handle: 'ana.lima', displayName: 'Ana', avatarId: 'solar' } })
     const call = s.calls.find((item) => item.path === '/rest/v1/rpc/redeem_invite')
     assert.deepEqual(call?.body, { code: invite.code, handle: 'ana.lima', display_name: 'Ana', avatar_id: 'solar', is_adult: true, rules_version: 1 })
     assert.equal(call?.token, 'Bearer access-1')
@@ -183,7 +185,7 @@ describe('sessão', () => {
   it('usa a sessão que outra aba já renovou', async () => {
     await s.signIn()
     let raced = false
-    const account = createSupabaseAccount(server, { ...s.env, exclusive: async (task) => {
+    const account = connect({ ...s.env, exclusive: async (task) => {
       if (!raced) { raced = true; s.values.set(SESSION_KEY, JSON.stringify({ accessToken: 'other-tab', refreshToken: 'r', expiresAt: s.state.now + 7200_000, userId: 'user-1', email: 'ana@example.test' })) }
       return task()
     } })
@@ -221,7 +223,7 @@ describe('sessão', () => {
 
   it('navegador sem armazenamento ainda entra nesta visita', async () => {
     const refuse = () => { throw new Error('denied') }
-    const account = createSupabaseAccount(server, { ...s.env, storage: { getItem: refuse, setItem: refuse, removeItem: refuse } })
+    const account = connect({ ...s.env, storage: { getItem: refuse, setItem: refuse, removeItem: refuse } })
     await account.confirmCode('ana@example.test', '123456')
     assert.equal((await account.load()).status, 'needs-invite')
   })
@@ -240,7 +242,7 @@ describe('sair e excluir', () => {
   it('sair durante a renovação não traz a sessão de volta', async () => {
     await s.signIn()
     s.state.now += 3600_000
-    const account = createSupabaseAccount(server, { ...s.env, fetch: (async (input: string, init: RequestInit) => {
+    const account = connect({ ...s.env, fetch: (async (input: string, init: RequestInit) => {
       const response = await s.env.fetch(input, init)
       if (input.includes('refresh_token')) s.values.delete(SESSION_KEY)
       return response

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import type { ReportReason } from '../domain/models'
 import { t } from '../i18n/index'
 
-const reasons: { value: ReportReason; label: string }[] = [
+export const reasons: { value: ReportReason; label: string }[] = [
   { value: 'spam', label: t('Spam') },
   { value: 'harassment', label: t('Assédio') },
   { value: 'inappropriate', label: t('Conteúdo impróprio') },

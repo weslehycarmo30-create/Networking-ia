@@ -53,6 +53,7 @@ begin
     perform t.is('authenticated cannot truncate ' || tab, has_table_privilege('authenticated', 'public.' || tab, 'truncate')::text, 'false');
   end loop;
   perform t.is('anon calls no function', (select count(*)::text from pg_proc p where p.pronamespace in ('public'::regnamespace, 'private'::regnamespace) and has_function_privilege('anon', p.oid, 'execute')), '0');
+  perform t.is('members do not call the trigger functions', (select count(*)::text from pg_proc p where p.pronamespace = 'private'::regnamespace and p.prorettype = 'trigger'::regtype and has_function_privilege('authenticated', p.oid, 'execute')), '0');
   perform t.is('no public function runs with extra rights', (select count(*)::text from pg_proc p where p.pronamespace = 'public'::regnamespace and p.prosecdef), '0');
   perform t.is('every private function pins search_path', (select count(*)::text from pg_proc p where p.pronamespace = 'private'::regnamespace and p.proconfig is null), '0');
 
@@ -115,7 +116,10 @@ begin
   perform t.is('no direct delete', t.run(ana, 'delete from public.messages'), denied);
   perform t.is('ana edits', t.run(ana, format('select public.edit_message(%L, ''Editada'')::text', msg)), '');
   perform t.is('edited', (select body from public.messages where id = msg), 'Editada');
+  perform t.is('an edit marks the message as changed', (select (updated_at > created_at)::text from public.messages where id = msg), 'true');
+  other := (select updated_at::text from public.messages where id = msg);
   perform t.is('reacts', t.run(bia, format('with x as (insert into public.message_reactions values (%L, %L, ''👍'') returning 1) select count(*) from x', msg, bia)), '1');
+  perform t.is('a reaction marks the message as changed', (select (updated_at > other::timestamptz)::text from public.messages where id = msg), 'true');
   perform t.is('does not react as ana', t.run(bia, format('insert into public.message_reactions values (%L, %L, ''👍'')', msg, ana)), rls);
   perform t.is('saves', t.run(bia, format('with x as (insert into public.saved_messages values (%L, %L) returning 1) select count(*) from x', bia, msg)), '1');
   perform t.is('ana does not see what bia saved', t.run(ana, 'select count(*) from public.saved_messages'), '0');

@@ -19,6 +19,11 @@ const messages = {
   'handle-invalid': t('O nome de usuário precisa ter de 3 a 30 letras minúsculas, números, pontos ou sublinhados, e começar e terminar com letra ou número.'),
   'name-invalid': t('O nome precisa ter de 2 a 40 caracteres.'),
   'last-admin': t('Você é a única pessoa administradora. Passe essa função a alguém antes de excluir a conta.'),
+  'message-invalid': t('A mensagem precisa ter de 1 a 300 caracteres.'),
+  'reply-gone': t('A mensagem que você está respondendo não existe mais. Cancele a resposta e envie de novo.'),
+  'profile-invalid': t('Confira os limites: bio até 280 caracteres e até 8 interesses.'),
+  'report-invalid': t('Não é possível denunciar este item. Ele pode ter sido removido.'),
+  'already-reported': t('Você já denunciou este item.'),
   'not-allowed': t('Sua conta não tem permissão para isso.'),
   unknown: t('Não foi possível concluir. Tente de novo.'),
 }
@@ -41,6 +46,7 @@ const databaseCodes: Record<string, AccountErrorCode> = {
   OLIMPO_INVALID_INVITE: 'invite-invalid',
   OLIMPO_LAST_ADMIN: 'last-admin',
   OLIMPO_TOO_FAST: 'too-many',
+  OLIMPO_INVALID_REPORT: 'report-invalid',
 }
 const authCodes: Record<string, AccountErrorCode> = {
   otp_expired: 'link-invalid',
@@ -65,6 +71,12 @@ export function databaseError(status: number, code = '', message = ''): AccountE
   if (message.includes('profiles_handle_key')) return new AccountError('handle-taken')
   if (message.includes('profiles_handle_check')) return new AccountError('handle-invalid')
   if (message.includes('profiles_display_name_check')) return new AccountError('name-invalid')
+  if (message.includes('messages_check')) return new AccountError('message-invalid')
+  if (message.includes('messages_room_id_reply_to_fkey')) return new AccountError('reply-gone')
+  if (/profiles_(bio|interests|territory_affinities)_check/.test(message)) return new AccountError('profile-invalid')
+  if (message.includes('reports_reporter_id_target_type_target_id_key')) return new AccountError('already-reported')
+  // A policy or a missing grant said no.
+  if (code === '42501') return new AccountError('not-allowed')
   // The account was deleted on another device and this one still had its session.
   if (code === '23503') return new AccountError('session-expired')
   return new AccountError(status === 429 ? 'too-many' : status >= 500 ? 'server-unavailable' : 'unknown')
