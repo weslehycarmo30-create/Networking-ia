@@ -1,6 +1,8 @@
 # Servidor do piloto (Supabase)
 
-**Estado em 29/12/2026:** a primeira migração está aplicada no projeto `olimpo-piloto` do Supabase (São Paulo, plano gratuito). A segunda e a terceira **ainda não**. Não há contas, convites nem mensagens lá. O app publicado continua sendo só a demonstração local.
+**Estado em 30/12/2026:** as três migrações estão aplicadas no projeto `olimpo-piloto` do Supabase (São Paulo, plano gratuito). Não há contas, convites nem mensagens lá. O app publicado continua sendo só a demonstração local.
+
+**Para abrir o piloto, siga o [roteiro](ROTEIRO_PILOTO.md).**
 
 ## O que já existe
 
@@ -9,15 +11,15 @@
 
 ### Migrações
 
-| Arquivo | O que faz | No `olimpo-piloto` |
-|---|---|---|
-| `20261229120000_pilot_foundation.sql` | A base | **Aplicada.** Registrada lá como `20261230022431`, nome `pilot_foundation` |
-| `20261230120000_message_changes.sql` | `messages.updated_at`, para as salas buscarem só o que mudou | **Não aplicada.** Precisa de um "sim" próprio do proprietário, antes de ligar o app ao servidor: sem ela, as salas não abrem |
-| `20261230130000_report_conflicts.sql` | Quem é denunciado não participa da própria denúncia; cancelar convite | **Não aplicada.** Precisa do mesmo "sim" e entra depois da segunda, antes de nomear moderadores: sem ela, a tela de convites mostra erro ao cancelar e a equipe vê denúncias sobre si |
+| Arquivo | O que faz | Versão registrada no servidor | md5 do arquivo (LF) |
+|---|---|---|---|
+| `20261229120000_pilot_foundation.sql` | A base | `20261230022431` | `a2016423db6bb72565176885c6b54ce3` |
+| `20261230120000_message_changes.sql` | `messages.updated_at`, para as salas buscarem só o que mudou | `20261230030039` | `2efb31b73363857fcf59876a1b2adfc8` |
+| `20261230130000_report_conflicts.sql` | Quem é denunciado não participa da própria denúncia; cancelar convite | `20261230095042` | `210775f534d795f56d33515e9acf5e2b` |
 
-- **Não alterar um arquivo já aplicado.** Toda mudança no banco é um arquivo novo, aplicado só com um novo "sim".
-- **Não reaplicar a primeira.** O número registrado no servidor é o da hora da aplicação e difere do nome do arquivo, mas o conteúdo é o mesmo (md5 `a2016423db6bb72565176885c6b54ce3`, com quebras de linha LF). Compare pelo **nome**, não pelo número.
-- **Não usar `supabase db push`** neste projeto enquanto os números diferirem: a ferramenta compara números e trataria a primeira como pendente. Aplique só o arquivo novo e confira a lista de migrações antes e depois. Se um dia for preciso usar a ferramenta, acerte antes o registro com `supabase migration repair`, que muda só o histórico, também com o "sim" do proprietário.
+- **Os três arquivos estão congelados.** Toda mudança no banco é um arquivo novo, aplicado só com um novo "sim" do proprietário.
+- **Não reaplicar.** O número registrado no servidor é o da hora da aplicação e difere do nome do arquivo, mas o conteúdo é o mesmo. Compare pelo **nome**, não pelo número.
+- **Não usar `supabase db push`** neste projeto enquanto os números diferirem: a ferramenta compara números e trataria as três como pendentes. Aplique só o arquivo novo e confira a lista de migrações antes e depois. Se um dia for preciso usar a ferramenta, acerte antes o registro com `supabase migration repair`, que muda só o histórico, também com o "sim" do proprietário.
 
 | Decisão | Como o banco garante |
 |---|---|
@@ -29,8 +31,8 @@ Também já estão no banco: bloqueio entre pessoas, denúncias, remoção de me
 
 ## O que falta
 
-1. **Aplicar a segunda e a terceira migração** (`message_changes` e `report_conflicts`), nesta ordem, com o "sim" do proprietário, e rodar a verificação de segurança do Supabase.
-2. **Envio de e-mail para convidados.** O e-mail embutido do Supabase só envia para membros da organização e no máximo 2 mensagens por hora. Convidar outras pessoas exige um serviço de e-mail próprio (SMTP). Veja "Entrada no app".
+1. **Primeiro acesso real**, pelo [roteiro](ROTEIRO_PILOTO.md): o app ainda não falou com este servidor.
+2. **Envio de e-mail para convidados.** O e-mail embutido do Supabase só envia para membros da organização e no máximo 2 mensagens por hora. Convidar outras pessoas exige um serviço de e-mail próprio (SMTP). Veja o roteiro.
 3. Conexões, mensagens salvas e busca de membros nas telas do piloto. As tabelas já existem.
 4. Encontros, avisos e preferências no servidor.
 5. **D-03, o que resta:** exportação, prazo das mensagens e prazo dos outros dados de contas ativas.
@@ -104,7 +106,7 @@ Aparece como "Equipe" só para moderador e administrador. A tela esconde o que n
 - **Convite.** O código aparece uma vez. O banco guarda só o hash. Qualquer administrador vê e cancela convites não usados, inclusive o primeiro, criado no SQL Editor. Um convite já usado não pode ser cancelado.
 - **Conta excluída.** A denúncia continua com a cópia, sem o nome, e só pode ser encerrada. Some 90 dias depois da exclusão.
 - **Duas pessoas ao mesmo tempo.** Se outra pessoa já agiu, o banco recusa, e a tela explica e atualiza a lista.
-- **Denúncia sobre alguém da equipe** (terceira migração). Quem é alvo, seja moderador ou administrador, não lê a denúncia nem a cópia, não a encerra e não vê o encerramento no registro, nem pela API. Ao tentar, recebe a mesma resposta de uma denúncia que não existe. Editar ou remover a mensagem denunciada não muda a cópia. A remoção de uma mensagem dessa pessoa por outra da equipe continua no registro, porque já é visível na sala.
+- **Denúncia sobre alguém da equipe.** Quem é alvo, seja moderador ou administrador, não lê a denúncia nem a cópia, não a encerra e não vê o encerramento no registro, nem pela API. Ao tentar, recebe a mesma resposta de uma denúncia que não existe. Editar ou remover a mensagem denunciada não muda a cópia. A remoção de uma mensagem dessa pessoa por outra da equipe continua no registro, porque já é visível na sala.
 - **Quem denunciou não encerra a própria denúncia**, a menos que não haja outra pessoa ativa na equipe que possa fazer isso (sem contar o alvo). Assim, um piloto com uma só pessoa na equipe não trava.
 - **Uma só pessoa na equipe:** uma denúncia sobre ela não aparece para ninguém no app. O proprietário só a vê no painel do Supabase. Por isso, tenha ao menos duas pessoas na equipe antes de convidar participantes.
 - **Velocidade.** Com 20 mil denúncias num banco de teste, abrir a lista levou cerca de 10 ms. A lista de denúncias sobre a própria pessoa é calculada uma vez por consulta, não por linha.
@@ -117,7 +119,13 @@ Aparece como "Equipe" só para moderador e administrador. A tela esconde o que n
 
 ### O que só o servidor real pode provar
 
-Já conferido no `olimpo-piloto` em 29/12/2026, com contas fictícias num ensaio desfeito no fim: tabelas com RLS, nada acessível sem conta, recusa de convite errado ou usado, recusa de autor falso e de autopromoção, suspensão, cópia da denúncia depois da exclusão, prazo de 90 dias e tarefa do `pg_cron` ativa. O ensaio rodou dentro do banco, não pela API nem pelo app.
+Já conferido no `olimpo-piloto`, com contas fictícias em ensaios desfeitos no fim:
+
+- **29/12/2026:** tabelas com RLS, nada acessível sem conta, recusa de convite errado ou usado, recusa de autor falso e de autopromoção, suspensão, cópia da denúncia depois da exclusão, prazo de 90 dias e tarefa do `pg_cron` ativa.
+- **30/12/2026:** reação atualiza a mensagem; quem é alvo não lê a denúncia, não a encerra e não a vê no registro; outra pessoa da equipe a encerra; participante não cria convite; convite cancelado some.
+- **Verificação de segurança do Supabase, 30/12/2026:** só dois avisos informativos, sobre `private.secrets` e `private.suspended_emails` terem RLS sem política. É proposital: ninguém deve ler essas tabelas pelo app.
+
+Os ensaios rodaram dentro do banco, não pela API nem pelo app.
 
 Os testes usam um servidor simulado (`tests/pilot-account.test.ts`, `tests/pilot-community.test.ts` e `tests/pilot-staff.test.ts`). Falta conferir no projeto:
 
@@ -130,7 +138,7 @@ Os testes usam um servidor simulado (`tests/pilot-account.test.ts`, `tests/pilot
 
 ## Primeiro administrador
 
-A base já está aplicada, então isto já pode ser feito. O proprietário roda uma vez no SQL Editor do Supabase:
+O passo a passo está no [roteiro](ROTEIRO_PILOTO.md). O proprietário roda uma vez no SQL Editor do Supabase:
 
 ```sql
 select private.new_invite('admin', 7, null);
