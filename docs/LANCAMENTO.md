@@ -4,7 +4,7 @@ Hoje o OLIMPO é uma demonstração que roda só no navegador: não há servidor
 
 ## Decisões do proprietário (aprovadas em 29/12/2026)
 
-O banco com essas regras está escrito e testado, ainda sem aplicar: [SERVIDOR.md](SERVIDOR.md).
+O banco com essas regras está aplicado no projeto do piloto, ainda sem contas: [SERVIDOR.md](SERVIDOR.md). Para abrir o piloto: [ROTEIRO_PILOTO.md](ROTEIRO_PILOTO.md).
 
 - **D-01 — quem participa:** recomendo piloto fechado, só para adultos, com entrada por código de convite.
 - **D-02 — o que fica visível:** recomendo conteúdo visível só para membros logados, perfil básico e nenhuma sala privada no piloto.
