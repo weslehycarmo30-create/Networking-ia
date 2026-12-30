@@ -1,6 +1,6 @@
 # OLIMPO — decisões pendentes do proprietário
 
-**Versão:** 1.0 · **Data:** 24/10/2026 · **Estado geral:** D-01, D-02 e D-05 aprovadas em 29/12/2026. As demais continuam pendentes.
+**Versão:** 1.0 · **Data:** 24/10/2026 · **Estado geral:** D-01, D-02 e D-05 aprovadas em 29/12/2026. D-03 aprovada só em parte (veja abaixo). As demais continuam pendentes.
 
 Este documento organiza bloqueios que aparecem no [backlog do MVP](OLIMPO_MVP_BACKLOG.md), na [especificação do produto](OLIMPO_PRODUCT_SPEC.md), no [modelo de dados](OLIMPO_DATA_MODEL.md), na [arquitetura 2D/3D](OLIMPO_2D_3D_ARCHITECTURE.md), em [segurança e privacidade](OLIMPO_SECURITY.md) e no [plano de fase 2](OLIMPO_PHASE_2_PLAN.md). O protótipo atual continua local, demonstrativo e baseado em dados fictícios.
 
@@ -33,7 +33,9 @@ Este documento organiza bloqueios que aparecem no [backlog do MVP](OLIMPO_MVP_BA
 - **Recomendação inicial:** coletar o mínimo e definir prazos curtos por categoria antes de persistência real; não manter presença após a sessão; decidir separadamente o tratamento de denúncias e registros necessários a uma apuração.
 - **Impacto:** prazos menores reduzem exposição e armazenamento, mas limitam histórico e investigação; prazos maiores aumentam risco, custo e obrigações de exclusão. Exportação requer verificar identidade e limitar os dados entregues.
 - **Bloqueia:** esquema, jobs e políticas de backend: sim; beta fechado com dados reais: sim; lançamento público: sim.
-- **Estado:** AGUARDANDO APROVAÇÃO DO PROPRIETÁRIO.
+- **Estado:** APROVADA SÓ EM PARTE em 29/12/2026.
+  - **Aprovado:** o proprietário respondeu "Sim, aprovo" a "Você aprova guardar esses dois dados por 90 dias depois da exclusão da conta no Olimpo?". Os dois dados são a cópia da denúncia e um código que reconheça o e-mail suspenso, sem guardar o e-mail em si.
+  - **Ainda pendente:** exportação, prazo das mensagens e prazo dos outros dados de contas ativas. AGUARDANDO APROVAÇÃO DO PROPRIETÁRIO.
 
 ### D-04 — denúncia, moderação e resposta a abuso
 

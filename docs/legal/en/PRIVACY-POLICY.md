@@ -35,11 +35,24 @@ The data stays on the device until you delete it: in the app, **My profile › R
 
 ## Children and teenagers
 
-OLIMPO’s audience still depends on decision D-01. The current recommendation is an adults-only pilot. See also the [child safety page](CHILD-SAFETY.md).
+The OLIMPO pilot will be for adults only (decision D-01, approved on 12/29/2026). See also the [child safety page](CHILD-SAFETY.md).
 
 ## Your rights
 
 Today no personal data leaves your device, so the person responsible has no data of yours to show, correct or delete. When there is a server and accounts, this section must explain how to ask for access, correction, portability and deletion, and how fast requests are handled.
+
+## Pilot with accounts: what stays after deletion
+
+> **PENDING LEGAL REVIEW. Not in force yet:** today there is no server and there are no accounts.
+
+When you delete your account, your profile, messages, connections and reactions are deleted. Only two things stay, for **90 days** after the deletion:
+
+- **Reports made by you or about you**, with a copy of what was reported, not linked to your profile. They let the team finish its review. Only the team can read the copy.
+- **A code that recognizes your email, only if the account was suspended.** It prevents a return during the suspension. The email itself is not stored, and the code is not shown to anyone in the app.
+
+After 90 days, both are deleted automatically. If the server is paused on that date, they are deleted when it runs again.
+
+**To be defined:** the legal basis, how to contest a suspension, data export, and how long messages and other data of active accounts are kept (the rest of decision D-03).
 
 ## Changes to this policy
 

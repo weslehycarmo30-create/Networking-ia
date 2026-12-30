@@ -2,7 +2,7 @@
 
 > **RASCUNHO, não publicado e sem validade jurídica.** Descreve o app como ele é hoje: uma demonstração sem servidor e sem contas. Precisa ser revisado pelo proprietário (de preferência com apoio jurídico) e reescrito quando houver servidor, contas e moderação (decisões D-01, D-02 e D-05). O contato fica em [CONTATO.md](CONTATO.md).
 
-Última revisão do rascunho: 26/12/2026.
+Última revisão do rascunho: 29/12/2026.
 
 ## Quem é responsável
 
@@ -41,7 +41,7 @@ Também é possível exportar uma cópia em **Meu perfil › Transferir dados lo
 
 ## Crianças e adolescentes
 
-O público do OLIMPO ainda depende da decisão D-01. A recomendação atual é um piloto só para adultos. Veja também a [página de segurança infantil](SEGURANCA-INFANTIL.md).
+O piloto do OLIMPO será só para adultos (decisão D-01, aprovada em 29/12/2026). Veja também a [página de segurança infantil](SEGURANCA-INFANTIL.md).
 
 ## Seus direitos (LGPD)
 
@@ -53,6 +53,19 @@ Hoje nenhum dado pessoal sai do seu aparelho, então o responsável não tem dad
 - Onde ficam guardados, quem os processa (por exemplo, o fornecedor do servidor) e a base legal.
 - Como denúncias, bloqueios e conteúdo são vistos por moderadores.
 - Como excluir a conta pelo app e por uma página na web, como a Play exige.
+
+## Piloto com contas: o que fica depois da exclusão
+
+> **PENDENTE DE REVISÃO JURÍDICA. Ainda não vale:** hoje não há servidor nem contas.
+
+Ao excluir a conta, o perfil, as mensagens, as conexões e as reações são apagados. Só dois dados ficam, por **90 dias** a partir da exclusão:
+
+- **Denúncias feitas por você ou sobre você**, com uma cópia do que foi denunciado, sem ligação com o seu perfil. Servem para a equipe concluir a análise. A cópia só é lida pela equipe.
+- **Um código que reconhece o seu e-mail, somente se a conta estava suspensa.** Serve para impedir a volta durante a suspensão. O e-mail em si não é guardado, e o código não é mostrado a ninguém no app.
+
+Depois de 90 dias, os dois são apagados automaticamente. Se o servidor estiver pausado nessa data, são apagados quando ele voltar a funcionar.
+
+**A definir:** base legal, como contestar uma suspensão, exportação dos dados e prazo das mensagens e dos outros dados de contas ativas (restante da decisão D-03).
 
 ## Mudanças nesta política
 

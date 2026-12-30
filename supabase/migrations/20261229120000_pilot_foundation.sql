@@ -8,12 +8,15 @@
 --   * reading goes through policies; anything with a rule goes through a function;
 --   * the functions that need more rights live in `private`, which the API does not expose, and each
 --     one checks auth.uid() itself. The ones in `public` only forward to them.
+-- D-03, only in part (approved 2026-12-29): when an account is deleted, reports about or by that person
+-- and, if it was suspended, a code that recognises its e-mail stay for 90 days. Nothing else stays.
 -- Error messages are codes (OLIMPO_...), which the app translates.
 -- Not applied anywhere yet. Tested by supabase/tests (docs/SERVIDOR.md).
 
 create schema if not exists private;
 revoke all on schema private from public;
 grant usage on schema private to authenticated;
+create extension if not exists pgcrypto with schema extensions;
 
 -- ───────────────────────────── Tables ─────────────────────────────
 
@@ -125,7 +128,8 @@ create index blocks_blocked_idx on public.blocks (blocked_id);
 
 create table public.reports (
   id uuid primary key default gen_random_uuid(),
-  reporter_id uuid not null references public.profiles (id) on delete cascade,
+  -- Empty once that account is deleted: the report stays, the person's link to it does not.
+  reporter_id uuid references public.profiles (id) on delete set null,
   target_type text not null check (target_type in ('message', 'profile')),
   -- No foreign key: the report stays readable if the target is removed.
   target_id uuid not null,
@@ -133,16 +137,19 @@ create table public.reports (
   note text check (char_length(note) between 1 and 240),
   status text not null default 'open' check (status in ('open', 'resolved', 'dismissed')),
   created_at timestamptz not null default now(),
+  -- When the author's or the reporter's account was deleted, whichever came first. The app cannot read
+  -- this column (see Grants), so whoever reported does not learn that the other person left.
+  account_deleted_at timestamptz,
   unique (reporter_id, target_type, target_id)
 );
 create index reports_open_idx on public.reports (created_at) where status = 'open';
+create index reports_deleted_idx on public.reports (account_deleted_at) where account_deleted_at is not null;
 
 -- What was reported, as it was at that moment: editing or removing it later does not change this copy.
--- Its own table, because who reported reads their report but must not read this. It goes away with the
--- author's or the reporter's account; how long to keep it otherwise is decision D-03 (docs/SERVIDOR.md).
+-- Its own table, because who reported reads their report but must not read this. It goes away with the report.
 create table public.report_evidence (
   report_id uuid primary key references public.reports (id) on delete cascade,
-  author_id uuid not null references public.profiles (id) on delete cascade,
+  author_id uuid references public.profiles (id) on delete set null,
   content text not null
 );
 create index report_evidence_author_idx on public.report_evidence (author_id);
@@ -157,6 +164,23 @@ create table public.moderation_log (
   created_at timestamptz not null default now()
 );
 create index moderation_log_actor_idx on public.moderation_log (actor_id);
+
+-- Made here, inside the database: it is never in the repository, and nobody but the owner can read it.
+create table private.secrets (
+  name text primary key,
+  value bytea not null
+);
+insert into private.secrets (name, value) values ('suspended_email', extensions.gen_random_bytes(32));
+
+-- Suspended accounts that were deleted. An HMAC, not a plain hash: without the secret above, trying
+-- known e-mails against this table does not work.
+create table private.suspended_emails (
+  email_code text primary key,
+  deleted_at timestamptz not null default now()
+);
+alter table private.secrets enable row level security;
+alter table private.suspended_emails enable row level security;
+revoke all on private.secrets, private.suspended_emails from public, anon, authenticated;
 
 -- ───────────────────────────── Who is who ─────────────────────────────
 
@@ -214,6 +238,24 @@ begin
   return private.new_invite('participant', days, private.require_role(array['admin']));
 end $$;
 
+/* The one place that says how long the two kept things last after an account is deleted (D-03). */
+create function private.retention() returns interval
+language sql immutable set search_path = '' as $$ select interval '90 days' $$;
+
+create function private.email_code(email text) returns text
+language sql stable security definer set search_path = '' as $$
+  select encode(extensions.hmac(convert_to(lower(btrim(email)), 'UTF8'), s.value, 'sha256'), 'hex')
+  from private.secrets s where s.name = 'suspended_email'
+$$;
+
+create function private.is_suspended_email(email text) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (
+    select 1 from private.suspended_emails e
+    where e.email_code = private.email_code(email) and e.deleted_at > now() - private.retention()
+  )
+$$;
+
 create function private.redeem_invite(code text, handle text, display_name text, avatar_id text, is_adult boolean, rules_version integer)
 returns void language plpgsql security definer set search_path = '' as $$
 declare
@@ -228,7 +270,9 @@ begin
   end if;
   -- The lock makes two people with the same code take turns: only the first gets in.
   select * into invite from public.invite_codes i where i.code_hash = private.hash_code(code) for update;
-  if invite.id is null or invite.used_at is not null or invite.expires_at <= now() then
+  -- A suspended e-mail gets the same answer as a wrong code, and the code is not spent.
+  if invite.id is null or invite.used_at is not null or invite.expires_at <= now()
+    or private.is_suspended_email((select u.email from auth.users u where u.id = me)) then
     raise exception 'OLIMPO_INVALID_INVITE' using errcode = '22023';
   end if;
   insert into public.profiles (id, handle, display_name, avatar_id)
@@ -250,6 +294,64 @@ begin
     raise exception 'OLIMPO_LAST_ADMIN' using errcode = '22023';
   end if;
   delete from auth.users where id = me;
+end $$;
+
+-- ───────────────────────────── After an account is deleted (D-03) ─────────────────────────────
+-- Triggers, not code in delete_account, so deleting a user in the Supabase dashboard does the same.
+
+/* A suspended account leaves the code of its e-mail. The staff log forgets everybody who leaves. */
+create function private.before_account_deleted() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if old.email is not null and exists (select 1 from public.memberships m where m.user_id = old.id and m.status = 'suspended') then
+    insert into private.suspended_emails (email_code) values (private.email_code(old.email))
+    on conflict (email_code) do update set deleted_at = now();
+  end if;
+  delete from public.moderation_log l
+  where l.target_id = old.id or l.target_id in (select m.id from public.messages m where m.author_id = old.id);
+  return old;
+end $$;
+create trigger olimpo_before_account_deleted before delete on auth.users
+  for each row execute function private.before_account_deleted();
+
+/* Deleting a profile empties reporter_id or author_id; that starts the 90 days of the report. */
+create function private.reporter_left() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  new.account_deleted_at := coalesce(old.account_deleted_at, now());
+  return new;
+end $$;
+create trigger reports_reporter_left before update of reporter_id on public.reports
+  for each row when (old.reporter_id is not null and new.reporter_id is null)
+  execute function private.reporter_left();
+
+create function private.author_left() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  update public.reports r set account_deleted_at = now() where r.id = new.report_id and r.account_deleted_at is null;
+  return new;
+end $$;
+create trigger report_evidence_author_left after update of author_id on public.report_evidence
+  for each row when (old.author_id is not null and new.author_id is null)
+  execute function private.author_left();
+
+/* Removes for good what passed the 90 days. Until it runs, the policies already hide it and
+   redeem_invite already ignores it. */
+create function private.purge_expired() returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  delete from public.reports r where r.account_deleted_at <= now() - private.retention();
+  delete from private.suspended_emails e where e.deleted_at <= now() - private.retention();
+end $$;
+
+-- Every hour, by the database itself. If the project has no pg_cron, the migration stops here with an
+-- error instead of going on without the cleaning.
+do $$
+begin
+  if to_regprocedure('cron.schedule(text, text, text)') is null then
+    create extension pg_cron with schema pg_catalog;
+  end if;
+  perform cron.schedule('olimpo-purge-expired', '17 * * * *', 'select private.purge_expired()');
 end $$;
 
 -- ───────────────────────────── Messages ─────────────────────────────
@@ -437,8 +539,10 @@ revoke all on public.rooms, public.profiles, public.memberships, public.invite_c
   public.report_evidence, public.moderation_log from public, anon, authenticated;
 
 grant select on public.rooms, public.profiles, public.memberships, public.messages, public.message_reactions,
-  public.saved_messages, public.connections, public.blocks, public.reports, public.report_evidence,
+  public.saved_messages, public.connections, public.blocks, public.report_evidence,
   public.moderation_log to authenticated;
+-- Everything about a report but account_deleted_at, so the app has to name the columns.
+grant select (id, reporter_id, target_type, target_id, reason, note, status, created_at) on public.reports to authenticated;
 -- Everything about an invite but its hash.
 grant select (id, role, created_by, created_at, expires_at, used_by, used_at) on public.invite_codes to authenticated;
 grant update (display_name, avatar_id, bio, interests, territory_affinities) on public.profiles to authenticated;
@@ -450,7 +554,7 @@ grant insert (blocker_id, blocked_id), delete on public.blocks to authenticated;
 
 revoke execute on all functions in schema private from public, anon, authenticated;
 grant execute on function
-  private.is_member(), private.is_staff(), private.create_invite(integer),
+  private.is_member(), private.is_staff(), private.retention(), private.create_invite(integer),
   private.redeem_invite(text, text, text, text, boolean, integer), private.delete_account(),
   private.edit_message(uuid, text), private.remove_message(uuid), private.request_connection(uuid),
   private.update_connection(uuid, text), private.submit_report(text, uuid, text, text),
@@ -535,10 +639,12 @@ create policy "own blocks: remove" on public.blocks for delete to authenticated
   using (blocker_id = (select auth.uid()) and (select private.is_member()));
 
 create policy "own reports, or staff" on public.reports for select to authenticated
-  using ((reporter_id = (select auth.uid()) and (select private.is_member())) or (select private.is_staff()));
+  using ((account_deleted_at is null or account_deleted_at > now() - (select private.retention()))
+    and ((reporter_id = (select auth.uid()) and (select private.is_member())) or (select private.is_staff())));
 
 create policy "only staff reads what was reported" on public.report_evidence for select to authenticated
-  using ((select private.is_staff()));
+  -- Through the policy above, an expired report hides its copy too.
+  using ((select private.is_staff()) and exists (select 1 from public.reports r where r.id = report_id));
 
 create policy "staff reads the log" on public.moderation_log for select to authenticated
   using ((select private.is_staff()));
