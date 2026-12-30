@@ -5,21 +5,26 @@ import { territories } from '../data/territories'
 import { demoAvatars } from '../data/demo'
 import { t } from '../i18n/index'
 import { AccountError } from '../services/account-errors'
-import type { CommunityService, Member } from '../services/contracts'
+import type { CommunityService, Member, Role, StaffService } from '../services/contracts'
 import type { ReportTargetType } from '../domain/models'
 import { createDrafts } from '../services/room-feed'
+import { isStaff } from '../services/staff-rules'
 import LocalePicker from './LocalePicker'
+import PilotConfirm, { type Confirmation } from './PilotConfirm'
 import PilotProfile from './PilotProfile'
 import PilotReport from './PilotReport'
 import PilotRoom from './PilotRoom'
+import PilotStaff, { type StaffTab } from './PilotStaff'
 
 export const avatarEmoji = (avatarId: string) => (demoAvatars.find((avatar) => avatar.id === avatarId) ?? demoAvatars[0]).emoji
 export type ReportTarget = { targetType: ReportTargetType; targetId: string; label: string }
-type Screen = { name: 'plaza' } | { name: 'room'; roomId: string } | { name: 'profile'; memberId: string; back: Screen }
+type Screen = { name: 'plaza' } | { name: 'staff'; tab: StaffTab } | { name: 'room'; roomId: string } | { name: 'profile'; memberId: string; back: Screen }
 
-export default function PilotCity({ community, memberId, accountPanel, onRecheck }: {
+export default function PilotCity({ community, staff, memberId, role, accountPanel, onRecheck }: {
   community: CommunityService
+  staff: StaffService
   memberId: string
+  role: Role
   accountPanel: ReactNode
   onRecheck: () => Promise<void>
 }) {
@@ -28,6 +33,7 @@ export default function PilotCity({ community, memberId, accountPanel, onRecheck
   const [blocked, setBlocked] = useState<Member[] | null>(null)
   const [reported, setReported] = useState<string[]>([])
   const [reporting, setReporting] = useState<ReportTarget | null>(null)
+  const [confirming, setConfirming] = useState<Confirmation | null>(null)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
 
@@ -53,6 +59,7 @@ export default function PilotCity({ community, memberId, accountPanel, onRecheck
   const back = useRef<() => boolean>(() => false)
   back.current = () => {
     if (reporting) { setReporting(null); return true }
+    if (confirming) { setConfirming(null); return true }
     if (screen.name === 'plaza') return false
     go(screen.name === 'profile' ? screen.back : { name: 'plaza' })
     return true
@@ -76,6 +83,7 @@ export default function PilotCity({ community, memberId, accountPanel, onRecheck
       <button className="wordmark" onClick={() => go({ name: 'plaza' })} aria-label={t('OLIMPO, início')}><span className="brand-mark">O</span><span>OLIMPO<small>{t('CIDADE DAS IDEIAS')}</small></span></button>
       <nav className="top-nav" aria-label={t('Navegação principal')}>
         <button type="button" className={screen.name === 'plaza' ? 'selected' : ''} aria-current={screen.name === 'plaza' ? 'page' : undefined} onClick={() => go({ name: 'plaza' })}>{t('Praça')}</button>
+        {isStaff(role) && <button type="button" className={screen.name === 'staff' ? 'selected' : ''} aria-current={screen.name === 'staff' ? 'page' : undefined} onClick={() => go({ name: 'staff', tab: 'reports' })}>{t('Equipe')}</button>}
         <button type="button" className={own ? 'selected' : ''} aria-current={own ? 'page' : undefined} onClick={() => openProfile(memberId)}>{t('Perfil')}</button>
       </nav>
       <LocalePicker />
@@ -87,8 +95,9 @@ export default function PilotCity({ community, memberId, accountPanel, onRecheck
     {blocked === null ? <main className="pilot-page">{error
       ? <><p className="pilot-error" role="alert">{error}</p><button type="button" className="primary-button" onClick={() => void loadOwnLists()}>{t('Tentar de novo')}</button></>
       : <p role="status">{t('Carregando…')}</p>}</main>
-    : room ? <PilotRoom key={room.id} room={room} community={community} memberId={memberId} blocked={blocked} reported={reported} drafts={drafts} explain={explain} onRecheck={onRecheck} onBack={() => go({ name: 'plaza' })} onOpenProfile={openProfile} onReport={setReporting} />
+    : room ? <PilotRoom key={room.id} room={room} community={community} memberId={memberId} blocked={blocked} reported={reported} drafts={drafts} staff={isStaff(role)} explain={explain} onRecheck={onRecheck} onBack={() => go({ name: 'plaza' })} onOpenProfile={openProfile} onReport={setReporting} />
     : screen.name === 'profile' ? <PilotProfile key={screen.memberId} community={community} memberId={screen.memberId} own={own} blocked={blocked} reported={reported} explain={explain} accountPanel={accountPanel} onBack={() => go(screen.back)} onOpenProfile={openProfile} onChangeBlock={changeBlock} onReport={setReporting} />
+    : screen.name === 'staff' && isStaff(role) ? <PilotStaff staff={staff} community={community} me={{ id: memberId, role }} tab={screen.tab} explain={explain} onTab={(tab) => go({ name: 'staff', tab })} onRecheck={onRecheck} onConfirm={setConfirming} onNotice={setNotice} onOpenProfile={openProfile} />
     : <main className="pilot-page">
       <h1>{t('Praça Central')}</h1>
       <p>{t('Escolha uma sala para conversar com os membros do piloto.')}</p>
@@ -97,6 +106,7 @@ export default function PilotCity({ community, memberId, accountPanel, onRecheck
       </button>)}</div>
     </main>}
 
+    {confirming && <PilotConfirm request={confirming} explain={explain} onClose={() => setConfirming(null)} />}
     {reporting && <PilotReport target={reporting} community={community} explain={explain} onCancel={() => setReporting(null)} onDone={(already) => {
       setReported((items) => [...items, reporting.targetId])
       setReporting(null)

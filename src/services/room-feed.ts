@@ -1,5 +1,5 @@
 // OLIMPO-113: what a room shows, apart from the screen so it can be tested.
-import type { RoomMessage } from './contracts'
+import type { CommunityService, RoomMessage } from './contracts'
 
 /** Changes are asked from a little before the last one seen: two people can finish out of order. */
 const OVERLAP_MS = 15_000
@@ -29,6 +29,39 @@ export function mergeChanges(messages: RoomMessage[], changes: RoomMessage[]): R
     changed = true
   }
   return changed ? [...known.values()].sort(inOrder) : messages
+}
+
+const PAGE = 50
+
+/** The messages of one room, and the only place that changes the list. */
+export function createRoomFeed(community: Pick<CommunityService, 'listMessages' | 'listChanges'>, roomId: string, onChange: (messages: RoomMessage[], hasEarlier: boolean) => void) {
+  let messages: RoomMessage[] | null = null
+  let hasEarlier = false
+  let queue: Promise<unknown> = Promise.resolve()
+  const show = (next: RoomMessage[], more = hasEarlier) => { messages = next; hasEarlier = more; onChange(next, more) }
+  /** One reading at a time, whatever it reads: each one starts from the list the one before it left. */
+  const inTurn = (task: () => Promise<void>) => {
+    const next = queue.catch(() => undefined).then(task)
+    queue = next
+    return next
+  }
+  return {
+    refresh: (full: boolean) => inTurn(async () => {
+      const shown = messages
+      const since = shown && !full ? changesSince(shown) : null
+      if (shown && since) { show(mergeChanges(shown, await community.listChanges(roomId, since))); return }
+      const limit = Math.min(Math.max(PAGE, shown?.length ?? 0), 500)
+      const latest = await community.listMessages(roomId, { limit })
+      show(latest, latest.length === limit)
+    }),
+    loadEarlier: () => inTurn(async () => {
+      const first = messages?.[0]
+      if (!first) return
+      const earlier = await community.listMessages(roomId, { limit: PAGE, before: first.createdAt })
+      const known = new Set(messages?.map((message) => message.id))
+      show([...earlier.filter((message) => !known.has(message.id)), ...(messages ?? [])], earlier.length === PAGE)
+    }),
+  }
 }
 
 const DRAFTS_KEY = 'olimpo:pilot-drafts'
