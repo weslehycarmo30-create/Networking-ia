@@ -53,6 +53,7 @@ begin
     perform t.is('authenticated cannot truncate ' || tab, has_table_privilege('authenticated', 'public.' || tab, 'truncate')::text, 'false');
   end loop;
   perform t.is('anon calls no function', (select count(*)::text from pg_proc p where p.pronamespace in ('public'::regnamespace, 'private'::regnamespace) and has_function_privilege('anon', p.oid, 'execute')), '0');
+  perform t.is('members do not call the trigger functions', (select count(*)::text from pg_proc p where p.pronamespace = 'private'::regnamespace and p.prorettype = 'trigger'::regtype and has_function_privilege('authenticated', p.oid, 'execute')), '0');
   perform t.is('no public function runs with extra rights', (select count(*)::text from pg_proc p where p.pronamespace = 'public'::regnamespace and p.prosecdef), '0');
   perform t.is('every private function pins search_path', (select count(*)::text from pg_proc p where p.pronamespace = 'private'::regnamespace and p.proconfig is null), '0');
 

@@ -1,11 +1,22 @@
 # Servidor do piloto (Supabase)
 
-**Estado:** o banco está escrito e testado, mas **não foi aplicado em lugar nenhum**. O projeto `olimpo-piloto` já existe no Supabase (São Paulo, plano gratuito) e está vazio. O app publicado continua sendo só a demonstração local.
+**Estado em 29/12/2026:** a primeira migração está aplicada no projeto `olimpo-piloto` do Supabase (São Paulo, plano gratuito). A segunda **ainda não**. Não há contas, convites nem mensagens lá. O app publicado continua sendo só a demonstração local.
 
 ## O que já existe
 
 - `supabase/migrations/`: tabelas e regras de acesso das decisões D-01, D-02 e D-05.
 - `supabase/tests/pilot_rules.sql`: confere, com contas fictícias, quem pode fazer o quê. Roda no GitHub (`database.yml`) num Postgres descartável.
+
+### Migrações
+
+| Arquivo | O que faz | No `olimpo-piloto` |
+|---|---|---|
+| `20261229120000_pilot_foundation.sql` | A base | **Aplicada.** Registrada lá como `20261230022431`, nome `pilot_foundation` |
+| `20261230120000_message_changes.sql` | `messages.updated_at`, para as salas buscarem só o que mudou | **Não aplicada.** Precisa de um "sim" próprio do proprietário, antes de ligar o app ao servidor: sem ela, as salas não abrem |
+
+- **Não alterar um arquivo já aplicado.** Toda mudança no banco é um arquivo novo, aplicado só com um novo "sim".
+- **Não reaplicar a primeira.** O número registrado no servidor é o da hora da aplicação e difere do nome do arquivo, mas o conteúdo é o mesmo (md5 `a2016423db6bb72565176885c6b54ce3`, com quebras de linha LF). Compare pelo **nome**, não pelo número.
+- **Não usar `supabase db push`** neste projeto enquanto os números diferirem: a ferramenta compara números e trataria a primeira como pendente. Aplique só o arquivo novo e confira a lista de migrações antes e depois. Se um dia for preciso usar a ferramenta, acerte antes o registro com `supabase migration repair`, que muda só o histórico, também com o "sim" do proprietário.
 
 | Decisão | Como o banco garante |
 |---|---|
@@ -17,7 +28,7 @@ Também já estão no banco: bloqueio entre pessoas, denúncias, remoção de me
 
 ## O que falta
 
-1. **Aplicar a migração** no projeto `olimpo-piloto` (precisa do "sim" do proprietário) e rodar a verificação de segurança do Supabase.
+1. **Aplicar a segunda migração** (`message_changes`), com o "sim" do proprietário, e rodar a verificação de segurança do Supabase.
 2. **Envio de e-mail para convidados.** O e-mail embutido do Supabase só envia para membros da organização e no máximo 2 mensagens por hora. Convidar outras pessoas exige um serviço de e-mail próprio (SMTP). Veja "Entrada no app".
 3. Telas da equipe: denúncias abertas com a cópia, remover mensagem de outra pessoa, suspender e criar convite. O banco já tem as funções.
 4. Conexões, mensagens salvas e busca de membros nas telas do piloto. As tabelas já existem.
@@ -84,6 +95,8 @@ O app já tem as telas de entrada por e-mail, convite, conta suspensa, saída e 
 
 ### O que só o servidor real pode provar
 
+Já conferido no `olimpo-piloto` em 29/12/2026, com contas fictícias num ensaio desfeito no fim: tabelas com RLS, nada acessível sem conta, recusa de convite errado ou usado, recusa de autor falso e de autopromoção, suspensão, cópia da denúncia depois da exclusão, prazo de 90 dias e tarefa do `pg_cron` ativa. O ensaio rodou dentro do banco, não pela API nem pelo app.
+
 Os testes usam um servidor simulado (`tests/pilot-account.test.ts` e `tests/pilot-community.test.ts`). Falta conferir no projeto:
 
 - a chegada do e-mail, o retorno do link e o código, inclusive o código de um pedido feito com PKCE;
@@ -91,12 +104,11 @@ Os testes usam um servidor simulado (`tests/pilot-account.test.ts` e `tests/pilo
 - a renovação da sessão com duas abas e a saída;
 - a entrada, a recusa do e-mail suspenso e a exclusão pela API, com as permissões do projeto;
 - as consultas com junção (autor, reações e bloqueados) e os textos de erro da API do projeto;
-- a limpeza agendada pelo `pg_cron`;
 - a entrada pelo app Android.
 
 ## Primeiro administrador
 
-Depois de aplicar a migração, o proprietário roda uma vez no SQL Editor do Supabase:
+A base já está aplicada, então isto já pode ser feito. O proprietário roda uma vez no SQL Editor do Supabase:
 
 ```sql
 select private.new_invite('admin', 7, null);
