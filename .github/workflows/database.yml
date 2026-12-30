@@ -1,0 +1,43 @@
+name: Banco de dados (regras de acesso)
+
+# OLIMPO-110: applies supabase/migrations to an empty Postgres and checks who can do what.
+# Uses a throwaway database inside the runner: no Supabase project, no secrets, nothing published.
+on:
+  workflow_dispatch:
+  push:
+    paths: ['supabase/**', '.github/workflows/database.yml']
+  pull_request:
+    paths: ['supabase/**', '.github/workflows/database.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: database-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rules:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        # Same major version as new Supabase projects.
+        image: postgres:17
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+    steps:
+      - uses: actions/checkout@v7
+      - name: Apply the migrations and check the rules
+        run: |
+          set -o pipefail
+          for file in supabase/tests/supabase_shim.sql supabase/migrations/*.sql supabase/tests/pilot_rules.sql; do
+            echo "== $file"
+            psql -X -q -v ON_ERROR_STOP=1 -f "$file" 2>&1 | tee -a db.log || { echo "::error title=$file::$(grep -E 'ERROR' db.log | tail -1)"; exit 1; }
+          done
+          grep -q 'ALL RULES HOLD' db.log
