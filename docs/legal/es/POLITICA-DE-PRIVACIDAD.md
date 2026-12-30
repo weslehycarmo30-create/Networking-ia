@@ -35,11 +35,24 @@ Los datos quedan en el dispositivo hasta que los borres: en la app, **Mi perfil 
 
 ## Niños y adolescentes
 
-El público de OLIMPO todavía depende de la decisión D-01. La recomendación actual es un piloto solo para adultos. Consulta también la [página de seguridad infantil](SEGURIDAD-INFANTIL.md).
+El piloto de OLIMPO será solo para adultos (decisión D-01, aprobada el 29/12/2026). Consulta también la [página de seguridad infantil](SEGURIDAD-INFANTIL.md).
 
 ## Tus derechos
 
 Hoy ningún dato personal sale de tu dispositivo, así que el responsable no tiene datos tuyos para mostrar, corregir o borrar. Cuando haya servidor y cuentas, esta sección debe explicar cómo pedir acceso, corrección, portabilidad y eliminación, y en cuánto tiempo se atiende el pedido.
+
+## Piloto con cuentas: qué queda después de la eliminación
+
+> **PENDIENTE DE REVISIÓN JURÍDICA. Todavía no está en vigor:** hoy no hay servidor ni cuentas.
+
+Al eliminar tu cuenta, se borran el perfil, los mensajes, las conexiones y las reacciones. Solo quedan dos datos, durante **90 días** desde la eliminación:
+
+- **Las denuncias hechas por ti o sobre ti**, con una copia de lo denunciado, sin vínculo con tu perfil. Sirven para que el equipo termine la revisión. Solo el equipo puede leer la copia.
+- **Un código que reconoce tu correo, solo si la cuenta estaba suspendida.** Sirve para impedir el regreso durante la suspensión. El correo en sí no se guarda, y el código no se muestra a nadie en la app.
+
+Después de 90 días, ambos se borran automáticamente. Si el servidor está en pausa en esa fecha, se borran cuando vuelva a funcionar.
+
+**Por definir:** la base legal, cómo impugnar una suspensión, la exportación de datos y el plazo de los mensajes y de los demás datos de cuentas activas (el resto de la decisión D-03).
 
 ## Cambios en esta política
 

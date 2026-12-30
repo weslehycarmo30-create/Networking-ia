@@ -25,7 +25,7 @@ begin
 end $$;
 
 insert into auth.users (id, email)
-select ('00000000-0000-4000-8000-00000000000' || n)::uuid, 'pessoa' || n || '@example.test' from generate_series(1, 6) n;
+select ('00000000-0000-4000-8000-00000000000' || n)::uuid, 'pessoa' || n || '@example.test' from generate_series(1, 9) n;
 
 do $test$
 declare
@@ -35,6 +35,9 @@ declare
   caio uuid := '00000000-0000-4000-8000-000000000004';
   outsider uuid := '00000000-0000-4000-8000-000000000005';
   mod uuid := '00000000-0000-4000-8000-000000000006';
+  again uuid := '00000000-0000-4000-8000-000000000007';
+  dora uuid := '00000000-0000-4000-8000-000000000008';
+  edu uuid := '00000000-0000-4000-8000-000000000009';
   msg uuid := '00000000-0000-4000-9000-000000000001';
   msg2 uuid := '00000000-0000-4000-9000-000000000002';
   code text; other text; conn text; rep text; rep2 text; tab text;
@@ -80,9 +83,10 @@ begin
 
   -- D-02: logged in without an invite sees nothing.
   perform t.is('member writes', t.run(ana, format(write, msg, 'athena', ana, 'Olá, praça')), '1');
-  foreach tab in array array['rooms', 'profiles', 'memberships', 'messages', 'message_reactions', 'saved_messages', 'connections', 'blocks', 'reports', 'report_evidence', 'moderation_log'] loop
+  foreach tab in array array['rooms', 'profiles', 'memberships', 'messages', 'message_reactions', 'saved_messages', 'connections', 'blocks', 'report_evidence', 'moderation_log'] loop
     perform t.is('no invite, sees no ' || tab, t.run(outsider, format('select count(*) from public.%I', tab)), '0');
   end loop;
+  perform t.is('no invite, sees no reports', t.run(outsider, 'select count(id) from public.reports'), '0');
   perform t.is('no invite, cannot write', t.run(outsider, format('insert into public.messages (room_id, author_id, body) values (''athena'', %L, ''oi'')', outsider)), 'ERR %');
   perform t.is('member sees rooms', t.run(bia, 'select count(*) from public.rooms'), '6');
   perform t.is('member sees profiles', t.run(bia, 'select count(*) from public.profiles'), '5');
@@ -152,10 +156,10 @@ begin
   perform t.is('ana changes her bio', t.run(ana, format('with x as (update public.profiles set bio = ''Nova'' where id = %L returning 1) select count(*) from x', ana)), '1');
   perform t.is('the profile copy survives', t.run(admin, format('select content from public.report_evidence where report_id = %L', rep2)), E'Ana\nOi');
   perform t.is('nobody reports themselves', t.run(ana, format('select public.submit_report(''message'', %L, ''spam'')', msg)), 'ERR OLIMPO_INVALID_REPORT');
-  perform t.is('ana does not see the report', t.run(ana, 'select count(*) from public.reports'), '0');
+  perform t.is('ana does not see the report', t.run(ana, 'select count(id) from public.reports'), '0');
   perform t.is('participant closes no report', t.run(ana, format('select public.close_report(%L, ''dismissed'')', rep)), 'ERR OLIMPO_NOT_ALLOWED');
   perform t.is('admin names a moderator', t.run(admin, format('select public.set_role(%L, ''moderator'')::text', mod)), '');
-  perform t.is('moderator sees the report', t.run(mod, 'select count(*) from public.reports'), '3');
+  perform t.is('moderator sees the report', t.run(mod, 'select count(id) from public.reports'), '3');
   perform t.is('and what was reported', t.run(mod, 'select count(*) from public.report_evidence'), '3');
   perform t.is('moderator removes the message', t.run(mod, format('select public.remove_message(%L)::text', msg)), '');
   perform t.is('its text is gone for members', t.run(caio, format('select body from public.messages where id = %L', msg)), '');
@@ -181,9 +185,68 @@ begin
   -- Leaving.
   perform t.is('the only admin cannot leave', t.run(admin, 'select public.delete_account()'), 'ERR OLIMPO_LAST_ADMIN');
   perform t.is('caio leaves', t.run(caio, 'select public.delete_account()::text'), '');
-  perform t.is('nothing of caio is left', (select (select count(*) from auth.users where id = caio) + (select count(*) from public.profiles where id = caio) + (select count(*) from public.messages where author_id = caio))::text, '0');
+  perform t.is('nothing of caio is left', (select (select count(*) from auth.users where id = caio) + (select count(*) from public.profiles where id = caio) + (select count(*) from public.messages where author_id = caio)
+    + (select count(*) from public.memberships where user_id = caio) + (select count(*) from public.connections where caio in (from_profile_id, to_profile_id)))::text, '0');
+  perform t.is('no code: caio was not suspended', (select count(*)::text from private.suspended_emails), '0');
+
+  -- D-03: what stays for 90 days after an account is deleted, and only that.
+  perform t.is('the report caio made stays, without him', (select coalesce(reporter_id::text, 'nobody') || ' ' || (account_deleted_at is not null) from public.reports where id = rep2::uuid), 'nobody true');
+  perform t.is('staff still reads its copy', t.run(mod, format('select content from public.report_evidence where report_id = %L', rep2)), E'Ana\nOi');
+  perform t.is('active accounts: nothing starts', (select count(*)::text from public.reports where account_deleted_at is not null), '1');
+  update auth.users set email = '  Pessoa2@Example.TEST ' where id = ana;
   perform t.is('a suspended person can leave too', t.run(ana, 'select public.delete_account()::text'), '');
-  perform t.is('her copies go with her account', (select count(*)::text from public.report_evidence), '0');
-  perform t.is('and a used code stays used', (select count(*)::text from public.invite_codes where used_by is null and used_at is not null), '2');
+  perform t.is('her profile, messages and membership are gone', (select (select count(*) from public.profiles where id = ana) + (select count(*) from public.messages where author_id = ana) + (select count(*) from public.memberships where user_id = ana))::text, '0');
+  perform t.is('the staff log forgets her', (select count(*)::text from public.moderation_log where target_id in (ana, msg, msg2)), '0');
+  perform t.is('all three copies stay, without her id', (select count(*) || ' ' || count(author_id) from public.report_evidence), '3 0');
+  perform t.is('all three reports started the 90 days', (select count(*)::text from public.reports where account_deleted_at is not null), '3');
+  perform t.is('one code, and it is not the e-mail', (select count(*) || ' ' || bool_or(email_code ilike '%pessoa%') || ' ' || min(length(email_code)) from private.suspended_emails), '1 false 64');
+  perform t.is('nor a hash anybody can work out', (select count(*)::text from private.suspended_emails where email_code = encode(sha256('pessoa2@example.test'), 'hex')), '0');
+  perform t.is('bia still reads her reports', t.run(bia, 'select count(id) from public.reports'), '2');
+  perform t.is('but not that the other person left', t.run(bia, 'select account_deleted_at from public.reports'), denied);
+  foreach other in array array[bia, mod, admin]::text[] loop
+    perform t.is('no role reads the codes', t.run(other::uuid, 'select count(*) from private.suspended_emails'), denied);
+    perform t.is('no role reads the secret', t.run(other::uuid, 'select count(*) from private.secrets'), denied);
+    perform t.is('no role asks about an e-mail', t.run(other::uuid, 'select private.is_suspended_email(''pessoa2@example.test'')'), denied);
+    perform t.is('no role works out a code', t.run(other::uuid, 'select private.email_code(''pessoa2@example.test'')'), denied);
+    perform t.is('no role runs the cleaning', t.run(other::uuid, 'select private.purge_expired()'), denied);
+  end loop;
+
+  -- Coming back with another account and the same e-mail, written another way.
+  update auth.users set email = 'PESSOA2@example.test  ' where id = again;
+  code := t.run(admin, 'select public.create_invite(7)');
+  perform t.is('suspended e-mail is refused like a wrong code', t.run(again, format(enter, code, 'nova', 'Nova', true)), 'ERR OLIMPO_INVALID_INVITE');
+  perform t.is('and the invite is not spent', t.run(dora, format(enter, code, 'dora', 'Dora', true)), '');
+
+  -- Deleting in the dashboard does the same as delete_account.
+  perform t.is('dora is suspended', t.run(mod, format('select public.set_suspended(%L, true)::text', dora)), '');
+  delete from auth.users where id = dora;
+  perform t.is('her code is kept too', (select private.is_suspended_email('pessoa8@example.test')::text), 'true');
+
+  -- Day 89, then day 90.
+  update public.reports set account_deleted_at = now() - interval '89 days';
+  update private.suspended_emails set deleted_at = now() - interval '89 days';
+  perform private.purge_expired();
+  perform t.is('day 89: everything is there', (select (select count(*) from public.report_evidence) || ' ' || (select count(*) from private.suspended_emails)), '3 2');
+  perform t.is('day 89: still refused', t.run(again, format(enter, t.run(admin, 'select public.create_invite(7)'), 'nova', 'Nova', true)), 'ERR OLIMPO_INVALID_INVITE');
+  update public.reports set account_deleted_at = now() - interval '90 days';
+  update private.suspended_emails set deleted_at = now() - interval '90 days';
+  perform t.is('day 90, before cleaning: staff sees no report', t.run(mod, 'select count(id) from public.reports'), '0');
+  perform t.is('day 90, before cleaning: nor copy', t.run(mod, 'select count(*) from public.report_evidence'), '0');
+  perform t.is('day 90, before cleaning: may come in again', t.run(again, format(enter, t.run(admin, 'select public.create_invite(7)'), 'nova', 'Nova', true)), '');
+  rep := t.run(again, format('select public.submit_report(''profile'', %L, ''other'')', bia));
+  perform t.is('the cleaning is scheduled every hour', (select schedule from cron.job where jobname = 'olimpo-purge-expired'), '17 * * * *');
+  execute (select command from cron.job where jobname = 'olimpo-purge-expired');
+  perform t.is('day 90, after: only the report between active accounts', (select string_agg(id::text, ',') from public.reports), rep);
+  perform t.is('with its copy', (select count(*)::text from public.report_evidence), '1');
+  perform t.is('and no code', (select count(*)::text from private.suspended_emails), '0');
+
+  -- Two exits: the first one counts.
+  perform t.is('edu gets in', t.run(edu, format(enter, t.run(admin, 'select public.create_invite(7)'), 'edu', 'Edu', true)), '');
+  rep2 := t.run(edu, format('select public.submit_report(''profile'', %L, ''other'')', again));
+  perform t.is('edu leaves', t.run(edu, 'select public.delete_account()::text'), '');
+  update public.reports set account_deleted_at = now() - interval '30 days' where id = rep2::uuid;
+  perform t.is('the author leaves later', t.run(again, 'select public.delete_account()::text'), '');
+  perform t.is('the date of the first exit stays', (select (account_deleted_at < now() - interval '29 days')::text from public.reports where id = rep2::uuid), 'true');
+  perform t.is('used codes stay used', (select count(*)::text from public.invite_codes where used_by is null and used_at is not null), '5');
   raise notice 'ALL RULES HOLD';
 end $test$;
