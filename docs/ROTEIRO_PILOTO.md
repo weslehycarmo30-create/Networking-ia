@@ -13,7 +13,7 @@ Funciona sem SMTP, desde que você use **o mesmo e-mail da sua conta no Supabase
 ### 1. Liberar o endereço do seu computador
 
 1. Abra <https://supabase.com/dashboard/project/_/auth/url-configuration> e escolha o projeto **olimpo-piloto**. Confira sempre o nome do projeto no topo.
-2. Em **Site URL**, coloque `http://localhost:5173/`. É provisório: muda quando o piloto tiver endereço próprio.
+2. Em **Site URL**, coloque `http://localhost:5173/`. É provisório: muda quando o piloto for publicado.
 3. Em **Redirect URLs**, adicione `http://localhost:5173/`. Salve.
 
 ### 2. Gerar o seu convite de administrador
@@ -97,9 +97,18 @@ Sem isso, **ninguém além de você consegue entrar**. Não resolva colocando a 
 
 Faça isso **antes de qualquer participante**. Uma denúncia sobre a única pessoa da equipe não aparece para ninguém no app.
 
-### Antes, duas decisões suas
+### Antes, dois preparos
 
-1. **Onde o piloto vai abrir.** `localhost` só funciona no seu computador. O site atual é a demonstração. Sugestão: um endereço separado para o piloto, com a demonstração no ar como está. Quando houver endereço, ele entra em **Site URL** e em **Redirect URLs**, e `localhost` sai do **Site URL**.
+1. **O endereço do piloto.** Decidido em 30/12/2026: o piloto terá **endereço separado**, e a demonstração continua onde está. Falta escolher a hospedagem e publicar.
+   - Use um endereço com outro domínio, não outra página de `weslehycarmo30-create.github.io`. Páginas do mesmo domínio dividem o armazenamento do navegador, onde fica a sessão de quem entrou.
+   - Um domínio próprio serve para o site e também para o remetente dos e-mails da Etapa 2.
+   - Com os dois valores da Etapa 1 definidos na mesma janela, gere os arquivos no PowerShell. Eles ficam em `dist-piloto`, que não vai para o repositório:
+
+     ```powershell
+     npm run build -- --base=/ --outDir dist-piloto
+     ```
+
+   - Depois de publicar, coloque o endereço em **Site URL** e em **Redirect URLs**, com a `/` no fim, e tire `localhost` do **Site URL**.
 2. **Quem é a pessoa.** Ela vai ler todas as denúncias, com a cópia e o nome de quem denunciou.
 
 ### Depois
