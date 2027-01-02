@@ -663,8 +663,6 @@ export const ptBR: Record<string, string> = {
   "Sem conexão com o servidor. Confira a internet e tente de novo.": "Sem conexão com o servidor. Confira a internet e tente de novo.",
   "O servidor não está respondendo agora. Tente de novo em alguns minutos.": "O servidor não está respondendo agora. Tente de novo em alguns minutos.",
   "Sua sessão terminou. Entre de novo com seu e-mail.": "Sua sessão terminou. Entre de novo com seu e-mail.",
-  "Este link venceu ou já foi usado. Peça outro.": "Este link venceu ou já foi usado. Peça outro.",
-  "Este link precisa ser aberto no mesmo navegador em que você pediu a entrada. Peça outro por aqui.": "Este link precisa ser aberto no mesmo navegador em que você pediu a entrada. Peça outro por aqui.",
   "Código do e-mail inválido ou vencido. Confira ou peça outro.": "Código do e-mail inválido ou vencido. Confira ou peça outro.",
   "Não foi possível enviar para este e-mail. Confira o endereço ou fale com quem convidou você.": "Não foi possível enviar para este e-mail. Confira o endereço ou fale com quem convidou você.",
   "Muitos pedidos em pouco tempo. Espere um pouco e tente de novo.": "Muitos pedidos em pouco tempo. Espere um pouco e tente de novo.",
@@ -846,4 +844,9 @@ export const ptBR: Record<string, string> = {
   "Nenhum convite esperando uso.": "Nenhum convite esperando uso.",
   "Criado em {date}": "Criado em {date}",
   "vence em {date}": "vence em {date}",
+  "Este link venceu, já foi usado ou não é o mais recente. Abra o e-mail mais novo que recebeu ou peça outro.": "Este link venceu, já foi usado ou não é o mais recente. Abra o e-mail mais novo que recebeu ou peça outro.",
+  "Este link só funciona no navegador em que você pediu a entrada. Abra-o lá ou, se o e-mail trouxer um código, use \"Já tenho um código\". Se não, peça outro por aqui.": "Este link só funciona no navegador em que você pediu a entrada. Abra-o lá ou, se o e-mail trouxer um código, use \"Já tenho um código\". Se não, peça outro por aqui.",
+  "O servidor limitou o envio de e-mails. Veja se algum já chegou, também no spam. Se não, espere 1 minuto e tente de novo; se o aviso continuar, espere 1 hora.": "O servidor limitou o envio de e-mails. Veja se algum já chegou, também no spam. Se não, espere 1 minuto e tente de novo; se o aviso continuar, espere 1 hora.",
+  "Já tenho um código": "Já tenho um código",
+  "Digite o código do e-mail mais recente que chegou em {email}.": "Digite o código do e-mail mais recente que chegou em {email}.",
 }

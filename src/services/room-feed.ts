@@ -65,23 +65,55 @@ export function createRoomFeed(community: Pick<CommunityService, 'listMessages' 
 }
 
 const DRAFTS_KEY = 'olimpo:pilot-drafts'
-type Drafts = { memberId: string; rooms: Record<string, string> }
+/** `id` is the message it was last sent as: sending the same again must not make a second one. */
+type Draft = { text: string; replyToId: string | null; id?: string }
+type Drafts = { memberId: string; rooms: Record<string, Draft> }
 type DraftStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
 
 /** What the person typed and did not send, by room. Survives a closed app and an ended session. */
 export function createDrafts(storage: DraftStorage, memberId: string) {
-  let rooms: Record<string, string> = {}
-  try {
-    const saved = JSON.parse(storage.getItem(DRAFTS_KEY) ?? 'null') as Drafts | null
-    if (saved?.memberId === memberId && saved.rooms && typeof saved.rooms === 'object') rooms = saved.rooms
-  } catch { /* Nothing usable was saved. */ }
+  let memory: Drafts | null = null
+  /** Read every time: another tab writes here too, and leaving the account empties it. */
+  const read = (): Drafts | null => {
+    if (memory) return memory
+    try { return JSON.parse(storage.getItem(DRAFTS_KEY) ?? 'null') as Drafts | null } catch { return null }
+  }
+  const draft = (roomId: string): Draft | null => {
+    const saved = read()
+    const found = saved?.memberId === memberId ? saved.rooms?.[roomId] : undefined
+    return typeof found?.text === 'string' ? found : null
+  }
+  const write = (roomId: string, next: Draft | null) => {
+    const saved = read()
+    const own = saved?.memberId === memberId
+    // Nothing to take out, maybe from somebody else's drafts.
+    if (!next && !own) return
+    const rooms = { ...(own ? saved.rooms : {}) }
+    if (next) rooms[roomId] = next
+    else delete rooms[roomId]
+    const all: Drafts = { memberId, rooms }
+    if (memory) { memory = all; return }
+    try { storage.setItem(DRAFTS_KEY, JSON.stringify(all)) } catch { memory = all }
+  }
+  const same = (saved: Draft | null, text: string, replyToId: string | null) => saved?.text === text && (saved.replyToId ?? null) === replyToId
   return {
-    get: (roomId: string) => typeof rooms[roomId] === 'string' ? rooms[roomId] : '',
-    set(roomId: string, text: string) {
-      if (text) rooms[roomId] = text
-      else delete rooms[roomId]
-      try { storage.setItem(DRAFTS_KEY, JSON.stringify({ memberId, rooms } satisfies Drafts)) } catch { /* Kept in memory. */ }
+    get: (roomId: string) => draft(roomId)?.text ?? '',
+    replyTo: (roomId: string) => draft(roomId)?.replyToId ?? null,
+    /** The id this draft was last sent as, if it was. */
+    sentAs: (roomId: string) => draft(roomId)?.id ?? null,
+    set(roomId: string, text: string, replyToId: string | null = null) {
+      if (!same(draft(roomId), text, replyToId)) write(roomId, text ? { text, replyToId } : null)
     },
+    /** The id to send it as: the same one until the text or the reply changes. */
+    attempt(roomId: string, text: string, replyToId: string | null): string {
+      const saved = draft(roomId)
+      if (saved?.id && same(saved, text, replyToId)) return saved.id
+      const id = crypto.randomUUID()
+      write(roomId, { text, replyToId, id })
+      return id
+    },
+    /** It arrived. Anything typed after it stays. */
+    sent(roomId: string, id: string) { if (draft(roomId)?.id === id) write(roomId, null) },
   }
 }
 export function clearDrafts(storage: DraftStorage) { try { storage.removeItem(DRAFTS_KEY) } catch { /* Nothing was saved. */ } }

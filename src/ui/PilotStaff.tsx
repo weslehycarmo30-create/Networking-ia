@@ -143,7 +143,8 @@ export default function PilotStaff({ staff, community, me, tab, explain, onTab, 
     {error ? <button type="button" className="primary-button" onClick={() => void load()}>{t('Tentar de novo')}</button> : loading && <p role="status">{t('Carregando…')}</p>}
 
     {tab === 'reports' && reports && <>
-      {reports.length === 0 && <p>{t('Nenhuma denúncia aberta.')}</p>}
+      {/* After a failed reading the list may be old: it cannot say that there is nothing. */}
+      {reports.length === 0 && !error && <p>{t('Nenhuma denúncia aberta.')}</p>}
       {reports.length === STAFF_PAGE && <p>{t('Aqui estão as {count} mais antigas. Ao encerrar algumas, aparecem as próximas.', { count: STAFF_PAGE })}</p>}
       {reports.map((report) => {
         const reason = reasons.find((item) => item.value === report.reason)?.label ?? report.reason
@@ -182,14 +183,14 @@ export default function PilotStaff({ staff, community, me, tab, explain, onTab, 
 
     {tab === 'log' && actions && <>
       <p>{t('As {count} ações mais recentes. O que envolve uma conta excluída sai do registro.', { count: STAFF_PAGE })}</p>
-      {actions.length === 0 && <p>{t('Nenhuma ação registrada.')}</p>}
+      {actions.length === 0 && !error && <p>{t('Nenhuma ação registrada.')}</p>}
       <ul className="pilot-people">{actions.map((item) => <li key={item.id}><div>{describe(item)}{item.action === 'remove_message' && <blockquote className="pilot-copy">{item.detail}</blockquote>}<small><time dateTime={item.createdAt}>{formatDate(item.createdAt)}</time> · {item.actor ? `${item.actor.displayName} @${item.actor.handle}` : t('conta excluída')}</small></div></li>)}</ul>
     </>}
 
     {tab === 'invite' && me.role === 'admin' && <InviteForm staff={staff} explain={explain} onCreated={() => void load()}>
       {invites && <>
         <h2>{t('Convites ainda não usados')}</h2>
-        {invites.length === 0 ? <p>{t('Nenhum convite esperando uso.')}</p> : <ul className="pilot-people">{invites.map((invite) => <li key={invite.id}>
+        {invites.length === 0 ? !error && <p>{t('Nenhum convite esperando uso.')}</p> : <ul className="pilot-people">{invites.map((invite) => <li key={invite.id}>
           <div>{t('Criado em {date}', { date: formatDate(invite.createdAt) })}<small>{roleNames[invite.role]} · {t('vence em {date}', { date: formatDate(invite.expiresAt) })}{invite.creator && ` · ${invite.creator.displayName} @${invite.creator.handle}`}</small></div>
           <div className="pilot-message-actions"><button type="button" onClick={() => cancelInvite(invite)}>{t('Cancelar convite')}</button></div>
         </li>)}</ul>}

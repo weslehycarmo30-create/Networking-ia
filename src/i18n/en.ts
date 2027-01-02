@@ -663,8 +663,6 @@ export const en: Record<string, string> = {
   "Sem conexão com o servidor. Confira a internet e tente de novo.": "No connection to the server. Check your internet and try again.",
   "O servidor não está respondendo agora. Tente de novo em alguns minutos.": "The server is not responding right now. Try again in a few minutes.",
   "Sua sessão terminou. Entre de novo com seu e-mail.": "Your session has ended. Sign in again with your email.",
-  "Este link venceu ou já foi usado. Peça outro.": "This link has expired or was already used. Request another one.",
-  "Este link precisa ser aberto no mesmo navegador em que você pediu a entrada. Peça outro por aqui.": "This link must be opened in the same browser where you asked to sign in. Request another one here.",
   "Código do e-mail inválido ou vencido. Confira ou peça outro.": "Invalid or expired email code. Check it or request another one.",
   "Não foi possível enviar para este e-mail. Confira o endereço ou fale com quem convidou você.": "We could not send to this email. Check the address or talk to the person who invited you.",
   "Muitos pedidos em pouco tempo. Espere um pouco e tente de novo.": "Too many requests in a short time. Wait a little and try again.",
@@ -846,4 +844,9 @@ export const en: Record<string, string> = {
   "Nenhum convite esperando uso.": "No invites waiting to be used.",
   "Criado em {date}": "Created on {date}",
   "vence em {date}": "expires on {date}",
+  "Este link venceu, já foi usado ou não é o mais recente. Abra o e-mail mais novo que recebeu ou peça outro.": "This link has expired, was already used or is not the latest one. Open the newest email you received or request another one.",
+  "Este link só funciona no navegador em que você pediu a entrada. Abra-o lá ou, se o e-mail trouxer um código, use \"Já tenho um código\". Se não, peça outro por aqui.": "This link only works in the browser where you asked to sign in. Open it there or, if the email has a code, use \"I already have a code\". If not, request another one here.",
+  "O servidor limitou o envio de e-mails. Veja se algum já chegou, também no spam. Se não, espere 1 minuto e tente de novo; se o aviso continuar, espere 1 hora.": "The server limited how many emails it sends. See whether one has already arrived, also in spam. If not, wait 1 minute and try again; if this message comes back, wait 1 hour.",
+  "Já tenho um código": "I already have a code",
+  "Digite o código do e-mail mais recente que chegou em {email}.": "Enter the code from the latest email sent to {email}.",
 }

@@ -35,7 +35,7 @@ function EditProfile({ profile, community, explain, onSaved, onCancel }: { profi
   </form>
 }
 
-export default function PilotProfile({ community, memberId, own, blocked, reported, explain, accountPanel, onBack, onOpenProfile, onChangeBlock, onReport }: {
+export default function PilotProfile({ community, memberId, own, blocked, reported, explain, accountPanel, onRecheck, onBack, onOpenProfile, onChangeBlock, onReport }: {
   community: CommunityService
   memberId: string
   own: boolean
@@ -43,6 +43,7 @@ export default function PilotProfile({ community, memberId, own, blocked, report
   reported: string[]
   explain: (failure: unknown) => string
   accountPanel: ReactNode
+  onRecheck: () => Promise<void>
   onBack: () => void
   onOpenProfile: (memberId: string) => void
   onChangeBlock: (person: Member, block: boolean) => Promise<void>
@@ -56,8 +57,13 @@ export default function PilotProfile({ community, memberId, own, blocked, report
   const load = useCallback(async () => {
     setError('')
     setProfile('loading')
-    try { setProfile(await community.getProfile(memberId) ?? 'gone') } catch (failure) { setError(explain(failure)); setProfile('failed') }
-  }, [community, memberId, explain])
+    try {
+      const found = await community.getProfile(memberId)
+      // To a suspended person the server shows nobody, not an error.
+      if (!found) void onRecheck()
+      setProfile(found ?? 'gone')
+    } catch (failure) { setError(explain(failure)); setProfile('failed') }
+  }, [community, memberId, explain, onRecheck])
   useEffect(() => { void load() }, [load])
 
   async function changeBlock(person: Member, block: boolean) {

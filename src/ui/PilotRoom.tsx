@@ -1,6 +1,6 @@
 // OLIMPO-113: a room of the pilot. Looks for changes every few seconds while the page is visible
 // (docs/SERVIDOR.md says why not a permanent connection).
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react'
 import type { MessageReactionEmoji, TerritoryRoom } from '../domain/models'
 import { getLocale, t } from '../i18n/index'
 import type { CommunityService, Member, RoomMessage } from '../services/contracts'
@@ -37,13 +37,12 @@ export default function PilotRoom({ room, community, memberId, blocked, reported
   const [hasEarlier, setHasEarlier] = useState(false)
   const [connection, setConnection] = useState('')
   const [text, setText] = useState(() => drafts.get(room.id))
-  const [replyToId, setReplyToId] = useState<string | null>(null)
+  const [replyToId, setReplyToId] = useState<string | null>(() => drafts.replyTo(room.id))
   const [editing, setEditing] = useState<{ id: string; text: string } | null>(null)
   const [removing, setRemoving] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [actionError, setActionError] = useState<{ id: string; text: string } | null>(null)
-  const lastAttempt = useRef<{ id: string; text: string; replyToId: string | null } | null>(null)
   const list = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLTextAreaElement>(null)
   const atEnd = useRef(true)
@@ -62,7 +61,8 @@ export default function PilotRoom({ room, community, memberId, blocked, reported
       const full = Date.now() - lastFull > FULL_RELOAD_MS
       try {
         await refresh(full)
-        if (full) { if (lastFull) void onRecheck(); lastFull = Date.now() }
+        // Also on entering: to a suspended person the server shows an empty room, not an error.
+        if (full) { void onRecheck(); lastFull = Date.now() }
         failures = 0
         if (!stopped) setConnection('')
       } catch (failure) {
@@ -85,7 +85,14 @@ export default function PilotRoom({ room, community, memberId, blocked, reported
   const blockedIds = new Set(blocked.map((person) => person.id))
   const visible = (messages ?? []).filter((message) => !blockedIds.has(message.author.id))
   const replySource = replyToId ? visible.find((message) => message.id === replyToId) : undefined
-  const change = (value: string) => { setText(value); drafts.set(room.id, value) }
+  const change = (value: string) => { setText(value); drafts.set(room.id, value, replyToId) }
+  const reply = (messageId: string | null) => { setReplyToId(messageId); drafts.set(room.id, text, messageId) }
+  const arrived = useCallback((id: string) => { drafts.sent(room.id, id); setText(''); setReplyToId(null); setError('') }, [drafts, room.id])
+  // The answer was lost, but the message is there: sending it again is not needed.
+  useEffect(() => {
+    const id = busy ? null : drafts.sentAs(room.id)
+    if (id && messages?.some((message) => message.id === id)) arrived(id)
+  }, [messages, busy, drafts, room.id, arrived])
 
   async function showEarlier() {
     if (busy) return
@@ -98,17 +105,13 @@ export default function PilotRoom({ room, community, memberId, blocked, reported
     event.preventDefault()
     if (busy || !text.trim()) return
     // The same text again after a failure is the same message: the first try may have arrived.
-    const last = lastAttempt.current
-    const attempt = last && last.text === text && last.replyToId === replyToId ? last : { id: crypto.randomUUID(), text, replyToId }
-    lastAttempt.current = attempt
+    const id = drafts.attempt(room.id, text, replyToId)
     setBusy(true)
     setError('')
     try {
-      await community.sendMessage({ id: attempt.id, roomId: room.id, text: attempt.text, replyToId: attempt.replyToId })
-      lastAttempt.current = null
+      await community.sendMessage({ id, roomId: room.id, text, replyToId })
       atEnd.current = true
-      change('')
-      setReplyToId(null)
+      arrived(id)
       await refresh(false).catch(() => undefined)
     } catch (failure) { setError(explain(failure)) } finally {
       setBusy(false)
@@ -163,7 +166,7 @@ export default function PilotRoom({ room, community, memberId, blocked, reported
               {removing === message.id
                 ? <div className="pilot-message-actions" role="group" aria-label={t('Remover esta mensagem?')}><span>{t('Remover esta mensagem?')}{!own && ` ${t('Ela sai da sala para todos. O texto fica no registro da equipe.')}`}</span><button type="button" autoFocus onClick={() => setRemoving(null)}>{t('Manter')}</button><button type="button" disabled={busy} onClick={() => void act(message.id, async () => { await community.removeMessage(message.id); setRemoving(null) })}>{t('Remover')}</button></div>
                 : <div className="pilot-message-actions">
-                  <button type="button" onClick={() => { setReplyToId(message.id); input.current?.focus() }}>{t('Responder')}</button>
+                  <button type="button" onClick={() => { reply(message.id); input.current?.focus() }}>{t('Responder')}</button>
                   {own ? <><button type="button" onClick={() => { setActionError(null); setEditing({ id: message.id, text: message.text }) }}>{t('Editar')}</button></>
                     : reported.includes(message.id) ? <span>{t('Denunciada')}</span>
                     : <button type="button" onClick={() => onReport({ targetType: 'message', targetId: message.id, label: t('mensagem de {name}', { name }) })}>{t('Denunciar')}</button>}
@@ -175,7 +178,7 @@ export default function PilotRoom({ room, community, memberId, blocked, reported
         })}
       </div>
       <form className="pilot-compose" onSubmit={send}>
-        {replyToId && <div className="pilot-replying"><span>{replySource ? `${t('Resposta a')} ${replySource.author.displayName}: ${replySource.text.slice(0, 80)}` : t('Resposta a uma mensagem que não está visível')}</span><button type="button" onClick={() => setReplyToId(null)}>{t('Cancelar resposta')}</button></div>}
+        {replyToId && <div className="pilot-replying"><span>{replySource ? `${t('Resposta a')} ${replySource.author.displayName}: ${replySource.text.slice(0, 80)}` : t('Resposta a uma mensagem que não está visível')}</span><button type="button" onClick={() => reply(null)}>{t('Cancelar resposta')}</button></div>}
         <label htmlFor="pilot-message">{t('Sua mensagem')} <span>{text.length}/300</span></label>
         <textarea id="pilot-message" ref={input} rows={2} maxLength={300} value={text} readOnly={busy} onChange={(event) => change(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing && window.matchMedia('(pointer: fine)').matches) { event.preventDefault(); event.currentTarget.form?.requestSubmit() } }} />
         <div role="alert">{error && <p className="pilot-error">{error} {t('Seu texto continua aqui.')}</p>}</div>
