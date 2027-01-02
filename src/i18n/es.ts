@@ -855,4 +855,6 @@ export const es: Record<string, string> = {
   "Recuperamos o que você ainda não tinha enviado.": "Recuperamos lo que aún no habías enviado.",
   "Recuperamos o que você ainda não tinha salvado.": "Recuperamos lo que aún no habías guardado.",
   "Recuperamos o que você ainda não tinha salvado. Cancelar volta ao que está no servidor.": "Recuperamos lo que aún no habías guardado. Cancelar vuelve a lo que está en el servidor.",
+  "O app também tenta de novo sozinho.": "La app también vuelve a intentarlo sola.",
+  "Tentando…": "Intentando…",
 }

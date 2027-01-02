@@ -39,6 +39,8 @@
 .pilot-room .message-list{max-height:62vh;min-height:220px;overflow-y:auto;overscroll-behavior:contain}
 .pilot-room .message-body p{font-size:15px;white-space:pre-wrap}.pilot-room .message-body b{font-size:14px}.pilot-room .message-body time{font-size:12px}
 .pilot-room .pilot-error{margin:10px}
+.pilot-retry{margin-top:12px;justify-content:center;text-align:center}
+.pilot-room .pilot-retry{width:auto;margin:0 10px 10px}
 .pilot-author{min-height:32px;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;text-decoration:underline;text-underline-offset:3px;overflow-wrap:anywhere}
 .pilot-message-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:13px}
 .pilot-message-actions button,.pilot-earlier,.pilot-replying button,.pilot-blocked button:last-child{min-height:44px;padding:6px 12px;border:1px solid rgba(193,147,94,.35);border-radius:4px;background:#1c292f;color:#eadcc6;font-size:13px}

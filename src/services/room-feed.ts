@@ -6,8 +6,8 @@ const OVERLAP_MS = 15_000
 export const POLL_MS = 8_000
 export const FULL_RELOAD_MS = 5 * 60_000
 
-/** The next wait: the normal one, or longer and longer while the server does not answer. */
-export const nextPollDelay = (failures: number) => Math.min(POLL_MS * 2 ** failures, 64_000)
+/** Longer and longer while the server does not answer: 2, 4, 8, 16, 32 and then 60 seconds. */
+export const retryDelay = (failures: number) => Math.min(1000 * 2 ** failures, 60_000)
 
 export function changesSince(messages: RoomMessage[]): string | null {
   if (messages.length === 0) return null
