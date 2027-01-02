@@ -123,6 +123,8 @@ export const browser = Object.assign(new Target(), {
   fetch: (async () => { throw new TypeError('no server') }) as unknown as typeof fetch,
   setTimeout, clearTimeout, scrollTo: () => undefined, matchMedia: () => ({ matches: false }), getSelection: () => null,
 })
+// The screens are read in Portuguese, whatever the language of the machine that runs the tests.
+Object.defineProperties(navigator, { language: { value: 'pt-BR' }, languages: { value: ['pt-BR'] } })
 Object.assign(globalThis, { window: browser, document: doc, Event: MiniEvent, IS_REACT_ACT_ENVIRONMENT: true })
 
 // Only now: both look for a browser when they load.
