@@ -92,19 +92,27 @@ export function createSupabaseClient(config: ServerConfig, env: AccountEnvironme
   async function database(path: string, { duplicate, ...init }: { method?: string; body?: unknown; prefer?: string; duplicate?: string } = {}): Promise<unknown> {
     let session = readSession()
     if (!session) throw new AccountError('session-expired')
-    if (session.expiresAt - 60_000 <= env.now()) session = await renew(session.accessToken)
+    const { userId } = session
+    // Somebody else may have signed in meanwhile: never do this in their name, nor end their session.
+    const renewOwn = async (stale: string) => {
+      const next = await renew(stale)
+      if (next.userId !== userId) throw new AccountError('session-expired')
+      return next
+    }
+    const endOwn = () => { if (readSession()?.userId === userId) storage.remove(SESSION_KEY) }
+    if (session.expiresAt - 60_000 <= env.now()) session = await renewOwn(session.accessToken)
     let reply = await send(`/rest/v1${path}`, { ...init, token: session.accessToken })
     if (reply.status === 401) {
-      session = await renew(session.accessToken)
+      session = await renewOwn(session.accessToken)
       reply = await send(`/rest/v1${path}`, { ...init, token: session.accessToken })
     }
     if (reply.ok) return reply.body
-    if (reply.status === 401) { storage.remove(SESSION_KEY); throw new AccountError('session-expired') }
+    if (reply.status === 401) { endOwn(); throw new AccountError('session-expired') }
     const { code, message } = (reply.body ?? {}) as { code?: string; message?: string }
     // `duplicate` names the constraint that means "already there" to the caller.
     if (duplicate && code === '23505' && message?.includes(`"${duplicate}"`)) return 'duplicate'
     const error = databaseError(reply.status, code, message)
-    if (error.code === 'session-expired') storage.remove(SESSION_KEY)
+    if (error.code === 'session-expired') endOwn()
     throw error
   }
 

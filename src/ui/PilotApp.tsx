@@ -21,6 +21,7 @@ const messageOf = (error: unknown) => (error instanceof AccountError ? error : n
 // Put there by the Android app itself.
 const isNative = () => (window as Window & { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.() ?? false
 const RESEND_SECONDS = 60
+const sessionOwner = (value: string) => { try { return (JSON.parse(value) as { userId?: string } | null)?.userId } catch { return undefined } }
 
 /** Runs one request at a time and keeps what went wrong. */
 function useRequest() {
@@ -49,6 +50,9 @@ function SignIn({ account, native, notice, onAccount }: { account: AccountServic
   const [email, setEmail] = useState('')
   const [code, setCode] = useState('')
   const [sent, setSent] = useState(false)
+  /** The e-mail came from an earlier request: the page was closed or reloaded, or the link opened elsewhere. */
+  const [earlier, setEarlier] = useState(false)
+  const emailInput = useRef<HTMLInputElement>(null)
   const [wait, setWait] = useState(0)
   const { busy, error, run } = useRequest()
   const heading = useRef<HTMLHeadingElement>(null)
@@ -61,6 +65,7 @@ function SignIn({ account, native, notice, onAccount }: { account: AccountServic
 
   const request = () => run(async () => {
     await account.requestSignIn(email)
+    setEarlier(false)
     setSent(true)
     setWait(RESEND_SECONDS)
   })
@@ -73,15 +78,16 @@ function SignIn({ account, native, notice, onAccount }: { account: AccountServic
     {notice && !error && <p className="pilot-notice" role="status">{notice}</p>}
     <form onSubmit={submitEmail}>
       <label htmlFor="pilot-email">{t('Seu e-mail')}</label>
-      <input id="pilot-email" type="email" required maxLength={254} autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} />
+      <input id="pilot-email" ref={emailInput} type="email" required maxLength={254} autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} />
       <ErrorNote text={error} />
       <button type="submit" className="primary-button" disabled={busy}>{busy ? t('Enviando…') : t('Receber e-mail de entrada')}</button>
+      <div className="pilot-actions"><button type="button" disabled={busy} onClick={() => { if (emailInput.current?.reportValidity()) { setEarlier(true); setSent(true) } }}>{t('Já tenho um código')}</button></div>
     </form>
     <PrivacyDraft />
   </>
   return <>
     <h1 ref={heading} tabIndex={-1}>{t('Confira seu e-mail')}</h1>
-    <p>{native ? t('Enviamos um e-mail para {email}. Digite aqui o código que está nele.', { email }) : t('Enviamos um e-mail para {email}. Abra o link neste mesmo navegador. Se o e-mail trouxer um código, você também pode digitá-lo aqui.', { email })}</p>
+    <p>{earlier ? t('Digite o código do e-mail mais recente que chegou em {email}.', { email }) : native ? t('Enviamos um e-mail para {email}. Digite aqui o código que está nele.', { email }) : t('Enviamos um e-mail para {email}. Abra o link neste mesmo navegador. Se o e-mail trouxer um código, você também pode digitá-lo aqui.', { email })}</p>
     <form onSubmit={submitCode}>
       <label htmlFor="pilot-code">{t('Código do e-mail')}</label>
       <input id="pilot-code" required inputMode="numeric" autoComplete="one-time-code" maxLength={12} value={code} onChange={(event) => setCode(event.target.value)} />
@@ -181,8 +187,16 @@ export default function PilotApp({ server }: { server: ServerConfig }) {
   const [state, setState] = useState<AccountState | 'loading' | 'failed'>('loading')
   const [notice, setNotice] = useState('')
 
+  // Changes when somebody comes in or leaves: an answer about the account of before no longer counts.
+  const visit = useRef(0)
+
   const load = useCallback(async () => {
-    try { setState(await account.load()) } catch (error) {
+    const turn = ++visit.current
+    try {
+      const next = await account.load()
+      if (turn === visit.current) setState(next)
+    } catch (error) {
+      if (turn !== visit.current) return
       setNotice(messageOf(error))
       const signedOut = error instanceof AccountError && ['session-expired', 'link-invalid', 'link-other-browser'].includes(error.code)
       setState(signedOut ? { status: 'signed-out' } : 'failed')
@@ -194,7 +208,7 @@ export default function PilotApp({ server }: { server: ServerConfig }) {
     const onStorage = (event: StorageEvent) => {
       if (event.key !== null && event.key !== SESSION_KEY) return
       // A renewed session is the same person: nothing to reload.
-      if (event.oldValue && event.newValue) return
+      if (event.oldValue && event.newValue && sessionOwner(event.oldValue) === sessionOwner(event.newValue)) return
       void load()
     }
     window.addEventListener('storage', onStorage)
@@ -203,19 +217,21 @@ export default function PilotApp({ server }: { server: ServerConfig }) {
 
   /** While someone is using the city: only a real answer changes the screen, never a lost connection. */
   const recheck = useCallback(async () => {
+    const turn = visit.current
     try {
       const next = await account.load()
+      if (turn !== visit.current) return
       if (next.status === 'signed-out') setNotice(new AccountError('session-expired').message)
       // The same person with the same role: nothing on the screen has to change.
       setState((now) => typeof now === 'object' && now.status === 'active' && next.status === 'active' && now.userId === next.userId && now.role === next.role ? now : next)
     } catch (error) {
-      if (error instanceof AccountError && error.code === 'session-expired') { setNotice(error.message); setState({ status: 'signed-out' }) }
+      if (turn === visit.current && error instanceof AccountError && error.code === 'session-expired') { setNotice(error.message); setState({ status: 'signed-out' }) }
     }
   }, [account])
 
   // The person chose to leave, so what they typed leaves this device too. An ended session keeps it.
-  const leave = (message = '') => { clearDrafts(window.localStorage); setNotice(message); setState({ status: 'signed-out' }) }
-  const enter = (next: AccountState) => { setNotice(''); setState(next) }
+  const leave = (message = '') => { visit.current += 1; clearDrafts(window.localStorage); setNotice(message); setState({ status: 'signed-out' }) }
+  const enter = (next: AccountState) => { visit.current += 1; setNotice(''); setState(next) }
 
   if (state === 'loading') return <EntryPage><p role="status">{t('Conferindo sua conta…')}</p></EntryPage>
   if (state === 'failed') return <EntryPage>

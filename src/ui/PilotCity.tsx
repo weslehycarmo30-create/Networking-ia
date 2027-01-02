@@ -96,7 +96,7 @@ export default function PilotCity({ community, staff, memberId, role, accountPan
       ? <><p className="pilot-error" role="alert">{error}</p><button type="button" className="primary-button" onClick={() => void loadOwnLists()}>{t('Tentar de novo')}</button></>
       : <p role="status">{t('Carregando…')}</p>}</main>
     : room ? <PilotRoom key={room.id} room={room} community={community} memberId={memberId} blocked={blocked} reported={reported} drafts={drafts} staff={isStaff(role)} explain={explain} onRecheck={onRecheck} onBack={() => go({ name: 'plaza' })} onOpenProfile={openProfile} onReport={setReporting} />
-    : screen.name === 'profile' ? <PilotProfile key={screen.memberId} community={community} memberId={screen.memberId} own={own} blocked={blocked} reported={reported} explain={explain} accountPanel={accountPanel} onBack={() => go(screen.back)} onOpenProfile={openProfile} onChangeBlock={changeBlock} onReport={setReporting} />
+    : screen.name === 'profile' ? <PilotProfile key={screen.memberId} community={community} memberId={screen.memberId} own={own} blocked={blocked} reported={reported} explain={explain} accountPanel={accountPanel} onRecheck={onRecheck} onBack={() => go(screen.back)} onOpenProfile={openProfile} onChangeBlock={changeBlock} onReport={setReporting} />
     : screen.name === 'staff' && isStaff(role) ? <PilotStaff staff={staff} community={community} me={{ id: memberId, role }} tab={screen.tab} explain={explain} onTab={(tab) => go({ name: 'staff', tab })} onRecheck={onRecheck} onConfirm={setConfirming} onNotice={setNotice} onOpenProfile={openProfile} />
     : <main className="pilot-page">
       <h1>{t('Praça Central')}</h1>
@@ -109,7 +109,8 @@ export default function PilotCity({ community, staff, memberId, role, accountPan
     {confirming && <PilotConfirm request={confirming} explain={explain} onClose={() => setConfirming(null)} />}
     {reporting && <PilotReport target={reporting} community={community} explain={explain} onCancel={() => setReporting(null)} onDone={(already) => {
       setReported((items) => [...items, reporting.targetId])
-      setReporting(null)
+      // The back button may have closed this one and another may be open.
+      setReporting((open) => open === reporting ? null : open)
       setNotice(already ? t('Você já denunciou este item.') : t('Denúncia registrada para a equipe do piloto.'))
     }} />}
   </div>

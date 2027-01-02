@@ -36,7 +36,7 @@ export default function PilotReport({ target, community, explain, onCancel, onDo
     }
   }
 
-  return <dialog ref={dialog} className="report-dialog" aria-labelledby="pilot-report-title" onCancel={(event) => { event.preventDefault(); onCancel() }}>
+  return <dialog ref={dialog} className="report-dialog" aria-labelledby="pilot-report-title" onCancel={(event) => { event.preventDefault(); if (!busy) onCancel() }}>
     <form onSubmit={submit}>
       <h2 id="pilot-report-title">{t('Denunciar')} {target.label}</h2>
       <label htmlFor="pilot-report-reason">{t('Motivo da denúncia')}</label>
@@ -48,7 +48,7 @@ export default function PilotReport({ target, community, explain, onCancel, onDo
       <textarea id="pilot-report-note" value={note} maxLength={240} rows={3} onChange={(event) => setNote(event.target.value)} placeholder={t('Acrescente um contexto breve, sem dados pessoais.')} />
       <p className="safety-note">{t('A equipe do piloto recebe a denúncia com uma cópia do que foi denunciado. A outra pessoa não é avisada. Ainda não há prazo de resposta definido. Em caso de perigo, procure as autoridades (no Brasil, Disque 100 ou 190).')}</p>
       <div role="alert">{error && <p className="pilot-error">{error}</p>}</div>
-      <div className="report-dialog-actions"><button type="button" className="report-cancel-button" onClick={onCancel}>{t('Cancelar')}</button><button type="submit" className="report-confirm-button" disabled={!reason || busy}>{busy ? t('Enviando…') : t('Enviar denúncia')}</button></div>
+      <div className="report-dialog-actions"><button type="button" className="report-cancel-button" disabled={busy} onClick={onCancel}>{t('Cancelar')}</button><button type="submit" className="report-confirm-button" disabled={!reason || busy}>{busy ? t('Enviando…') : t('Enviar denúncia')}</button></div>
     </form>
   </dialog>
 }

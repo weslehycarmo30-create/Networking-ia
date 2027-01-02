@@ -5,11 +5,12 @@ const messages = {
   offline: t('Sem conexão com o servidor. Confira a internet e tente de novo.'),
   'server-unavailable': t('O servidor não está respondendo agora. Tente de novo em alguns minutos.'),
   'session-expired': t('Sua sessão terminou. Entre de novo com seu e-mail.'),
-  'link-invalid': t('Este link venceu ou já foi usado. Peça outro.'),
-  'link-other-browser': t('Este link precisa ser aberto no mesmo navegador em que você pediu a entrada. Peça outro por aqui.'),
+  'link-invalid': t('Este link venceu, já foi usado ou não é o mais recente. Abra o e-mail mais novo que recebeu ou peça outro.'),
+  'link-other-browser': t('Este link só funciona no navegador em que você pediu a entrada. Abra-o lá ou, se o e-mail trouxer um código, use "Já tenho um código". Se não, peça outro por aqui.'),
   'code-invalid': t('Código do e-mail inválido ou vencido. Confira ou peça outro.'),
   'email-refused': t('Não foi possível enviar para este e-mail. Confira o endereço ou fale com quem convidou você.'),
   'too-many': t('Muitos pedidos em pouco tempo. Espere um pouco e tente de novo.'),
+  'email-limit': t('O servidor limitou o envio de e-mails. Veja se algum já chegou, também no spam. Se não, espere 1 minuto e tente de novo; se o aviso continuar, espere 1 hora.'),
   // Also the answer for a suspended e-mail: the server sends the same code on purpose.
   'invite-invalid': t('Convite inválido, vencido ou já usado. Confira o código ou fale com quem convidou você.'),
   'adults-only': t('O piloto é só para pessoas com 18 anos ou mais.'),
@@ -60,7 +61,7 @@ const authCodes: Record<string, AccountErrorCode> = {
   email_address_not_authorized: 'email-refused',
   validation_failed: 'email-refused',
   signup_disabled: 'email-refused',
-  over_email_send_rate_limit: 'too-many',
+  over_email_send_rate_limit: 'email-limit',
   over_request_rate_limit: 'too-many',
 }
 

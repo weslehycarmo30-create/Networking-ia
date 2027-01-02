@@ -58,7 +58,14 @@ export function createSupabaseCommunity({ database, readSession }: SupabaseClien
       if (!body || body.length > 300) throw new AccountError('message-invalid')
       await database('/rpc/edit_message', { body: { message_id: messageId, new_body: body } })
     },
-    async removeMessage(messageId) { await database('/rpc/remove_message', { body: { message_id: messageId } }) },
+    async removeMessage(messageId) {
+      try { await database('/rpc/remove_message', { body: { message_id: messageId } }) } catch (error) {
+        // Already removed, by somebody else or by a first try whose answer was lost: that is what was asked.
+        if (!(error instanceof AccountError) || error.code !== 'not-allowed') throw error
+        const [message] = await rows<{ deleted_at: string | null }>('messages', { select: 'deleted_at', id: `eq.${messageId}` })
+        if (!message?.deleted_at) throw error
+      }
+    },
     async react(messageId, emoji) {
       const own = { message_id: `eq.${messageId}`, profile_id: `eq.${me()}` }
       if (emoji === null) { await remove('message_reactions', own); return }

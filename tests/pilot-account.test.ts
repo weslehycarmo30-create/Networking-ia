@@ -119,7 +119,7 @@ describe('entrada por e-mail', () => {
     const kept = [...s.values]
     s.replies['/auth/v1/otp'] = [{ status: 400, body: { error_code: 'email_address_not_authorized' } }, { status: 429, body: { error_code: 'over_email_send_rate_limit' } }, { status: 540, body: '<html>paused</html>' }]
     await fails(s.account.requestSignIn('x@example.test'), 'email-refused')
-    await fails(s.account.requestSignIn('ana@example.test'), 'too-many')
+    await fails(s.account.requestSignIn('ana@example.test'), 'email-limit')
     await fails(s.account.requestSignIn('ana@example.test'), 'server-unavailable')
     assert.deepEqual([...s.values], kept)
   })
