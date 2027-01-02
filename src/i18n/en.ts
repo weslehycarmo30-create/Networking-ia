@@ -849,4 +849,10 @@ export const en: Record<string, string> = {
   "O servidor limitou o envio de e-mails. Veja se algum já chegou, também no spam. Se não, espere 1 minuto e tente de novo; se o aviso continuar, espere 1 hora.": "The server limited how many emails it sends. See whether one has already arrived, also in spam. If not, wait 1 minute and try again; if this message comes back, wait 1 hour.",
   "Já tenho um código": "I already have a code",
   "Digite o código do e-mail mais recente que chegou em {email}.": "Enter the code from the latest email sent to {email}.",
+  "Esta mensagem foi removida da sala, e por isso a edição não foi salva.": "This message was removed from the room, so your edit was not saved.",
+  "O convite foi criado, mas o código se perdeu com a conexão e não pode ser mostrado de novo. Ele está na lista abaixo: cancele-o e crie outro.": "The invite was created, but its code was lost with the connection and cannot be shown again. It is in the list below: cancel it and create another one.",
+  "Não deu para saber se o convite foi criado. Veja a lista de convites antes de criar outro.": "We could not tell whether the invite was created. Check the list of invites before creating another one.",
+  "Recuperamos o que você ainda não tinha enviado.": "We recovered what you had not sent yet.",
+  "Recuperamos o que você ainda não tinha salvado.": "We recovered what you had not saved yet.",
+  "Recuperamos o que você ainda não tinha salvado. Cancelar volta ao que está no servidor.": "We recovered what you had not saved yet. Cancel goes back to what is on the server.",
 }

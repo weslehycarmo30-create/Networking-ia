@@ -5,7 +5,7 @@ import { territories } from '../data/territories'
 import { getLocale, t } from '../i18n/index'
 import { AccountError } from '../services/account-errors'
 import type { CommunityService, Member, OpenInvite, Role, StaffAction, StaffMember, StaffReport, StaffService } from '../services/contracts'
-import { canChangeRole, canSuspend } from '../services/staff-rules'
+import { canChangeRole, canSuspend, createInvite } from '../services/staff-rules'
 import { STAFF_MEMBERS, STAFF_PAGE } from '../services/supabase-staff'
 import type { Confirmation } from './PilotConfirm'
 import { reasons } from './ReportDialog'
@@ -17,7 +17,7 @@ const formatDate = (value: string) => new Intl.DateTimeFormat(getLocale(), { dat
 const roomName = (id: string) => territories.find((room) => room.id === id)?.name ?? id
 
 /** `children` waits while a code is on the screen: cancelling it there would leave a dead code to be sent. */
-function InviteForm({ staff, onCreated, explain, children }: { staff: StaffService; onCreated: () => void; explain: (failure: unknown) => string; children: ReactNode }) {
+function InviteForm({ staff, me, known, onCreated, explain, children }: { staff: StaffService; me: string; known: OpenInvite[] | null; onCreated: () => void; explain: (failure: unknown) => string; children: ReactNode }) {
   const [days, setDays] = useState(7)
   const [code, setCode] = useState('')
   const [copied, setCopied] = useState(false)
@@ -28,7 +28,10 @@ function InviteForm({ staff, onCreated, explain, children }: { staff: StaffServi
     if (busy) return
     setBusy(true)
     setError('')
-    try { setCode(await staff.createInvite(days)); setCopied(false); onCreated() } catch (failure) { setError(explain(failure)) } finally { setBusy(false) }
+    try { setCode(await createInvite(staff, me, days, known)); setCopied(false); onCreated() } catch (failure) {
+      setError(explain(failure))
+      if (failure instanceof AccountError && ['invite-lost', 'invite-unsure'].includes(failure.code)) onCreated()
+    } finally { setBusy(false) }
   }
   // Without permission to copy, the code is still on the screen to be selected.
   const copy = () => { void navigator.clipboard?.writeText(code).then(() => setCopied(true), () => undefined) }
@@ -187,7 +190,7 @@ export default function PilotStaff({ staff, community, me, tab, explain, onTab, 
       <ul className="pilot-people">{actions.map((item) => <li key={item.id}><div>{describe(item)}{item.action === 'remove_message' && <blockquote className="pilot-copy">{item.detail}</blockquote>}<small><time dateTime={item.createdAt}>{formatDate(item.createdAt)}</time> · {item.actor ? `${item.actor.displayName} @${item.actor.handle}` : t('conta excluída')}</small></div></li>)}</ul>
     </>}
 
-    {tab === 'invite' && me.role === 'admin' && <InviteForm staff={staff} explain={explain} onCreated={() => void load()}>
+    {tab === 'invite' && me.role === 'admin' && <InviteForm staff={staff} me={me.id} known={invites} explain={explain} onCreated={() => void load()}>
       {invites && <>
         <h2>{t('Convites ainda não usados')}</h2>
         {invites.length === 0 ? !error && <p>{t('Nenhum convite esperando uso.')}</p> : <ul className="pilot-people">{invites.map((invite) => <li key={invite.id}>

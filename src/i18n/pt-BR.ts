@@ -849,4 +849,10 @@ export const ptBR: Record<string, string> = {
   "O servidor limitou o envio de e-mails. Veja se algum já chegou, também no spam. Se não, espere 1 minuto e tente de novo; se o aviso continuar, espere 1 hora.": "O servidor limitou o envio de e-mails. Veja se algum já chegou, também no spam. Se não, espere 1 minuto e tente de novo; se o aviso continuar, espere 1 hora.",
   "Já tenho um código": "Já tenho um código",
   "Digite o código do e-mail mais recente que chegou em {email}.": "Digite o código do e-mail mais recente que chegou em {email}.",
+  "Esta mensagem foi removida da sala, e por isso a edição não foi salva.": "Esta mensagem foi removida da sala, e por isso a edição não foi salva.",
+  "O convite foi criado, mas o código se perdeu com a conexão e não pode ser mostrado de novo. Ele está na lista abaixo: cancele-o e crie outro.": "O convite foi criado, mas o código se perdeu com a conexão e não pode ser mostrado de novo. Ele está na lista abaixo: cancele-o e crie outro.",
+  "Não deu para saber se o convite foi criado. Veja a lista de convites antes de criar outro.": "Não deu para saber se o convite foi criado. Veja a lista de convites antes de criar outro.",
+  "Recuperamos o que você ainda não tinha enviado.": "Recuperamos o que você ainda não tinha enviado.",
+  "Recuperamos o que você ainda não tinha salvado.": "Recuperamos o que você ainda não tinha salvado.",
+  "Recuperamos o que você ainda não tinha salvado. Cancelar volta ao que está no servidor.": "Recuperamos o que você ainda não tinha salvado. Cancelar volta ao que está no servidor.",
 }

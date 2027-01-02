@@ -59,11 +59,14 @@ export function t(key: string, vars?: Record<string, string | number>): string {
 // For texts that come from stored data (seed messages): translated when the catalog knows them.
 export const translateKnown = (text: string): string => catalogs[current][text] ?? text
 
+/** Said just before the page reloads: what must survive it is put away now. */
+export const LOCALE_CHANGE_EVENT = 'olimpo:locale-change'
 export function changeLocale(locale: Locale) {
   if (locale === current) return
   saveLocale(locale)
   const url = new URL(window.location.href)
   url.searchParams.delete('lang')
+  window.dispatchEvent(new Event(LOCALE_CHANGE_EVENT))
   window.location.replace(url.toString())
 }
 

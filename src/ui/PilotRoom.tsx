@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react'
 import type { MessageReactionEmoji, TerritoryRoom } from '../domain/models'
 import { getLocale, t } from '../i18n/index'
+import { AccountError } from '../services/account-errors'
 import type { CommunityService, Member, RoomMessage } from '../services/contracts'
 import { createRoomFeed, FULL_RELOAD_MS, nextPollDelay, type createDrafts } from '../services/room-feed'
 import { avatarEmoji, type ReportTarget } from './PilotCity'
@@ -38,7 +39,10 @@ export default function PilotRoom({ room, community, memberId, blocked, reported
   const [connection, setConnection] = useState('')
   const [text, setText] = useState(() => drafts.get(room.id))
   const [replyToId, setReplyToId] = useState<string | null>(() => drafts.replyTo(room.id))
-  const [editing, setEditing] = useState<{ id: string; text: string } | null>(null)
+  const editDraft = `edit:${room.id}`
+  const [kept, setKept] = useState(() => drafts.getForm<{ id: string; text: string }>(editDraft))
+  const [editing, setEditing] = useState(kept)
+  const stopEditing = useCallback(() => { setEditing(null); setKept(null); drafts.setForm(editDraft, null) }, [drafts, editDraft])
   const [removing, setRemoving] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -94,6 +98,14 @@ export default function PilotRoom({ room, community, memberId, blocked, reported
     if (id && messages?.some((message) => message.id === id)) arrived(id)
   }, [messages, busy, drafts, room.id, arrived])
 
+  // Removed by the staff, or on another device, while the person was still writing.
+  const lost = editing && messages?.some((message) => message.id === editing.id && message.removed) ? editing.id : null
+  useEffect(() => {
+    if (!lost) return
+    stopEditing()
+    setActionError({ id: lost, text: new AccountError('message-removed').message })
+  }, [lost, stopEditing])
+
   async function showEarlier() {
     if (busy) return
     setBusy(true)
@@ -126,11 +138,14 @@ export default function PilotRoom({ room, community, memberId, blocked, reported
     try {
       await task()
       await refresh(false).catch(() => undefined)
-    } catch (failure) { setActionError({ id: messageId, text: explain(failure) }) } finally { setBusy(false) }
+    } catch (failure) {
+      setActionError({ id: messageId, text: explain(failure) })
+      if (failure instanceof AccountError && failure.code === 'message-removed') { stopEditing(); await refresh(false).catch(() => undefined) }
+    } finally { setBusy(false) }
   }
   const saveEdit = (event: FormEvent) => {
     event.preventDefault()
-    if (editing) void act(editing.id, async () => { await community.editMessage(editing.id, editing.text); setEditing(null) })
+    if (editing) void act(editing.id, async () => { await community.editMessage(editing.id, editing.text); stopEditing() })
   }
 
   return <main className="room-page pilot-room">
@@ -155,7 +170,7 @@ export default function PilotRoom({ room, community, memberId, blocked, reported
                 ? <><b>{t('Resposta a')} {source.author.displayName}</b><blockquote>{source.text.length > 120 ? `${source.text.slice(0, 120)}…` : source.text}</blockquote></>
                 : <b>{t('Resposta a uma mensagem que não está visível')}</b>}</div>}
               {editing?.id === message.id && !message.removed
-                ? <form className="message-edit-form" onSubmit={saveEdit}><label htmlFor={`edit-${message.id}`}>{t('Editar sua mensagem · até 300 caracteres')}</label><textarea id={`edit-${message.id}`} autoFocus maxLength={300} value={editing.text} onChange={(event) => setEditing({ ...editing, text: event.target.value })} /><div><button type="submit" disabled={busy || !editing.text.trim()}>{t('Salvar edição')}</button><button type="button" onClick={() => setEditing(null)}>{t('Cancelar')}</button></div></form>
+                ? <form className="message-edit-form" onSubmit={saveEdit}>{kept?.id === message.id && <p className="pilot-notice" role="status">{t('Recuperamos o que você ainda não tinha salvado.')}</p>}<label htmlFor={`edit-${message.id}`}>{t('Editar sua mensagem · até 300 caracteres')}</label><textarea id={`edit-${message.id}`} autoFocus maxLength={300} value={editing.text} onChange={(event) => { const next = { ...editing, text: event.target.value }; setEditing(next); drafts.setForm(editDraft, next) }} /><div><button type="submit" disabled={busy || !editing.text.trim()}>{t('Salvar edição')}</button><button type="button" onClick={stopEditing}>{t('Cancelar')}</button></div></form>
                 : <p>{message.removed ? t('Esta mensagem foi removida.') : message.text}</p>}
             </div>
             {!message.removed && <>
@@ -164,7 +179,7 @@ export default function PilotRoom({ room, community, memberId, blocked, reported
                 return <button type="button" key={emoji} className={`message-reaction ${mine === emoji ? 'selected' : ''}`} aria-pressed={mine === emoji} aria-label={`${label}: ${count}`} disabled={busy} onClick={() => void act(message.id, () => community.react(message.id, mine === emoji ? null : emoji))}><span aria-hidden="true">{emoji}</span>{count > 0 && <span>{count}</span>}</button>
               })}</div>
               {removing === message.id
-                ? <div className="pilot-message-actions" role="group" aria-label={t('Remover esta mensagem?')}><span>{t('Remover esta mensagem?')}{!own && ` ${t('Ela sai da sala para todos. O texto fica no registro da equipe.')}`}</span><button type="button" autoFocus onClick={() => setRemoving(null)}>{t('Manter')}</button><button type="button" disabled={busy} onClick={() => void act(message.id, async () => { await community.removeMessage(message.id); setRemoving(null) })}>{t('Remover')}</button></div>
+                ? <div className="pilot-message-actions" role="group" aria-label={t('Remover esta mensagem?')}><span>{t('Remover esta mensagem?')}{!own && ` ${t('Ela sai da sala para todos. O texto fica no registro da equipe.')}`}</span><button type="button" autoFocus onClick={() => setRemoving(null)}>{t('Manter')}</button><button type="button" disabled={busy} onClick={() => void act(message.id, async () => { await community.removeMessage(message.id); setRemoving(null); if (editing?.id === message.id) stopEditing() })}>{t('Remover')}</button></div>
                 : <div className="pilot-message-actions">
                   <button type="button" onClick={() => { reply(message.id); input.current?.focus() }}>{t('Responder')}</button>
                   {own ? <><button type="button" onClick={() => { setActionError(null); setEditing({ id: message.id, text: message.text }) }}>{t('Editar')}</button></>
