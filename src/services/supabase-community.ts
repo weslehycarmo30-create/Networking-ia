@@ -40,6 +40,11 @@ export function createSupabaseCommunity({ database, readSession }: SupabaseClien
     return result !== 'duplicate'
   }
 
+  const isRemoved = async (messageId: string) => {
+    const [message] = await rows<{ deleted_at: string | null }>('messages', { select: 'deleted_at', id: `eq.${messageId}` })
+    return !!message?.deleted_at
+  }
+
   return {
     async listMessages(roomId, { limit = 50, before } = {}) {
       const found = await rows<MessageRow>('messages', { select: messageColumns, room_id: `eq.${roomId}`, ...(before ? { created_at: `lt.${before}` } : {}), order: 'created_at.desc,id.desc', limit: String(limit) })
@@ -56,14 +61,16 @@ export function createSupabaseCommunity({ database, readSession }: SupabaseClien
     async editMessage(messageId, text) {
       const body = text.trim()
       if (!body || body.length > 300) throw new AccountError('message-invalid')
-      await database('/rpc/edit_message', { body: { message_id: messageId, new_body: body } })
+      try { await database('/rpc/edit_message', { body: { message_id: messageId, new_body: body } }) } catch (error) {
+        if (!(error instanceof AccountError) || error.code !== 'not-allowed') throw error
+        throw await isRemoved(messageId) ? new AccountError('message-removed') : error
+      }
     },
     async removeMessage(messageId) {
       try { await database('/rpc/remove_message', { body: { message_id: messageId } }) } catch (error) {
         // Already removed, by somebody else or by a first try whose answer was lost: that is what was asked.
         if (!(error instanceof AccountError) || error.code !== 'not-allowed') throw error
-        const [message] = await rows<{ deleted_at: string | null }>('messages', { select: 'deleted_at', id: `eq.${messageId}` })
-        if (!message?.deleted_at) throw error
+        if (!await isRemoved(messageId)) throw error
       }
     },
     async react(messageId, emoji) {

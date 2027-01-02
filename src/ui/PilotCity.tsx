@@ -58,8 +58,8 @@ export default function PilotCity({ community, staff, memberId, role, accountPan
   const openProfile = (id: string) => { if (screen.name !== 'profile') go({ name: 'profile', memberId: id, back: screen }); else if (screen.memberId !== id) go({ ...screen, memberId: id }) }
   const back = useRef<() => boolean>(() => false)
   back.current = () => {
-    if (reporting) { setReporting(null); return true }
-    if (confirming) { setConfirming(null); return true }
+    // The same as its Cancel: it knows what is on its way to the server and what was typed.
+    if (reporting || confirming) { document.querySelector('dialog')?.dispatchEvent(new Event('cancel', { cancelable: true })); return true }
     if (screen.name === 'plaza') return false
     go(screen.name === 'profile' ? screen.back : { name: 'plaza' })
     return true
@@ -96,7 +96,7 @@ export default function PilotCity({ community, staff, memberId, role, accountPan
       ? <><p className="pilot-error" role="alert">{error}</p><button type="button" className="primary-button" onClick={() => void loadOwnLists()}>{t('Tentar de novo')}</button></>
       : <p role="status">{t('Carregando…')}</p>}</main>
     : room ? <PilotRoom key={room.id} room={room} community={community} memberId={memberId} blocked={blocked} reported={reported} drafts={drafts} staff={isStaff(role)} explain={explain} onRecheck={onRecheck} onBack={() => go({ name: 'plaza' })} onOpenProfile={openProfile} onReport={setReporting} />
-    : screen.name === 'profile' ? <PilotProfile key={screen.memberId} community={community} memberId={screen.memberId} own={own} blocked={blocked} reported={reported} explain={explain} accountPanel={accountPanel} onRecheck={onRecheck} onBack={() => go(screen.back)} onOpenProfile={openProfile} onChangeBlock={changeBlock} onReport={setReporting} />
+    : screen.name === 'profile' ? <PilotProfile key={screen.memberId} community={community} drafts={drafts} memberId={screen.memberId} own={own} blocked={blocked} reported={reported} explain={explain} accountPanel={accountPanel} onRecheck={onRecheck} onBack={() => go(screen.back)} onOpenProfile={openProfile} onChangeBlock={changeBlock} onReport={setReporting} />
     : screen.name === 'staff' && isStaff(role) ? <PilotStaff staff={staff} community={community} me={{ id: memberId, role }} tab={screen.tab} explain={explain} onTab={(tab) => go({ name: 'staff', tab })} onRecheck={onRecheck} onConfirm={setConfirming} onNotice={setNotice} onOpenProfile={openProfile} />
     : <main className="pilot-page">
       <h1>{t('Praça Central')}</h1>
@@ -107,7 +107,7 @@ export default function PilotCity({ community, staff, memberId, role, accountPan
     </main>}
 
     {confirming && <PilotConfirm request={confirming} explain={explain} onClose={() => setConfirming(null)} />}
-    {reporting && <PilotReport target={reporting} community={community} explain={explain} onCancel={() => setReporting(null)} onDone={(already) => {
+    {reporting && <PilotReport target={reporting} community={community} drafts={drafts} explain={explain} onCancel={() => setReporting(null)} onDone={(already) => {
       setReported((items) => [...items, reporting.targetId])
       // The back button may have closed this one and another may be open.
       setReporting((open) => open === reporting ? null : open)

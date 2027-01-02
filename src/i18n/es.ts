@@ -849,4 +849,10 @@ export const es: Record<string, string> = {
   "O servidor limitou o envio de e-mails. Veja se algum já chegou, também no spam. Se não, espere 1 minuto e tente de novo; se o aviso continuar, espere 1 hora.": "El servidor limitó el envío de correos. Mira si ya llegó alguno, también en spam. Si no, espera 1 minuto e inténtalo de nuevo; si el aviso sigue, espera 1 hora.",
   "Já tenho um código": "Ya tengo un código",
   "Digite o código do e-mail mais recente que chegou em {email}.": "Escribe el código del correo más reciente que llegó a {email}.",
+  "Esta mensagem foi removida da sala, e por isso a edição não foi salva.": "Este mensaje fue eliminado de la sala, por eso la edición no se guardó.",
+  "O convite foi criado, mas o código se perdeu com a conexão e não pode ser mostrado de novo. Ele está na lista abaixo: cancele-o e crie outro.": "La invitación se creó, pero el código se perdió con la conexión y no se puede mostrar de nuevo. Está en la lista de abajo: cancélala y crea otra.",
+  "Não deu para saber se o convite foi criado. Veja a lista de convites antes de criar outro.": "No se pudo saber si la invitación se creó. Mira la lista de invitaciones antes de crear otra.",
+  "Recuperamos o que você ainda não tinha enviado.": "Recuperamos lo que aún no habías enviado.",
+  "Recuperamos o que você ainda não tinha salvado.": "Recuperamos lo que aún no habías guardado.",
+  "Recuperamos o que você ainda não tinha salvado. Cancelar volta ao que está no servidor.": "Recuperamos lo que aún no habías guardado. Cancelar vuelve a lo que está en el servidor.",
 }

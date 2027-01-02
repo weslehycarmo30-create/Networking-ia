@@ -67,10 +67,12 @@ export function createRoomFeed(community: Pick<CommunityService, 'listMessages' 
 const DRAFTS_KEY = 'olimpo:pilot-drafts'
 /** `id` is the message it was last sent as: sending the same again must not make a second one. */
 type Draft = { text: string; replyToId: string | null; id?: string }
-type Drafts = { memberId: string; rooms: Record<string, Draft> }
+type Drafts = { memberId: string; rooms: Record<string, Draft | Form> }
+/** What was typed in another form of the pilot, kept together so it has the same owner and the same end. */
+type Form = { form: unknown }
 type DraftStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
 
-/** What the person typed and did not send, by room. Survives a closed app and an ended session. */
+/** What the person typed and did not send, by room or by form. Survives a closed app and an ended session. */
 export function createDrafts(storage: DraftStorage, memberId: string) {
   let memory: Drafts | null = null
   /** Read every time: another tab writes here too, and leaving the account empties it. */
@@ -80,10 +82,10 @@ export function createDrafts(storage: DraftStorage, memberId: string) {
   }
   const draft = (roomId: string): Draft | null => {
     const saved = read()
-    const found = saved?.memberId === memberId ? saved.rooms?.[roomId] : undefined
-    return typeof found?.text === 'string' ? found : null
+    const found = (saved?.memberId === memberId ? saved.rooms?.[roomId] : undefined) as Partial<Draft> | undefined
+    return typeof found?.text === 'string' ? found as Draft : null
   }
-  const write = (roomId: string, next: Draft | null) => {
+  const write = (roomId: string, next: Draft | Form | null) => {
     const saved = read()
     const own = saved?.memberId === memberId
     // Nothing to take out, maybe from somebody else's drafts.
@@ -114,6 +116,13 @@ export function createDrafts(storage: DraftStorage, memberId: string) {
     },
     /** It arrived. Anything typed after it stays. */
     sent(roomId: string, id: string) { if (draft(roomId)?.id === id) write(roomId, null) },
+    getForm<T extends object>(name: string): T | null {
+      const saved = read()
+      const found = (saved?.memberId === memberId ? saved.rooms?.[`form:${name}`] : undefined) as Partial<Form> | undefined
+      return found?.form && typeof found.form === 'object' ? found.form as T : null
+    },
+    /** null when it was sent or given up. */
+    setForm(name: string, form: object | null) { write(`form:${name}`, form && { form }) },
   }
 }
 export function clearDrafts(storage: DraftStorage) { try { storage.removeItem(DRAFTS_KEY) } catch { /* Nothing was saved. */ } }

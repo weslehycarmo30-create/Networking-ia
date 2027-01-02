@@ -5,12 +5,16 @@ import { territories } from '../data/territories'
 import type { TerritoryId } from '../domain/models'
 import { t } from '../i18n/index'
 import type { CommunityService, Member, MemberProfile } from '../services/contracts'
+import type { createDrafts } from '../services/room-feed'
 import { avatarEmoji, type ReportTarget } from './PilotCity'
 
 const splitInterests = (value: string) => value.split(',').map((item) => item.trim()).filter(Boolean)
 
-function EditProfile({ profile, community, explain, onSaved, onCancel }: { profile: MemberProfile; community: CommunityService; explain: (failure: unknown) => string; onSaved: (profile: MemberProfile) => void; onCancel: () => void }) {
-  const [form, setForm] = useState({ displayName: profile.displayName, avatarId: profile.avatarId, bio: profile.bio, interests: profile.interests.join(', '), affinities: profile.affinities })
+function EditProfile({ profile, community, drafts, explain, onSaved, onCancel }: { profile: MemberProfile; community: CommunityService; drafts: ReturnType<typeof createDrafts>; explain: (failure: unknown) => string; onSaved: (profile: MemberProfile) => void; onCancel: () => void }) {
+  const saved = { displayName: profile.displayName, avatarId: profile.avatarId, bio: profile.bio, interests: profile.interests.join(', '), affinities: profile.affinities }
+  const [kept] = useState(() => drafts.getForm<typeof saved>('profile'))
+  const [form, show] = useState({ ...saved, ...kept })
+  const setForm = (next: typeof saved) => { show(next); drafts.setForm('profile', next) }
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   async function save(event: FormEvent) {
@@ -18,10 +22,15 @@ function EditProfile({ profile, community, explain, onSaved, onCancel }: { profi
     if (busy) return
     setBusy(true)
     setError('')
-    try { onSaved(await community.updateProfile({ ...form, interests: splitInterests(form.interests) })) } catch (failure) { setError(explain(failure)); setBusy(false) }
+    try {
+      const changed = await community.updateProfile({ ...form, interests: splitInterests(form.interests) })
+      drafts.setForm('profile', null)
+      onSaved(changed)
+    } catch (failure) { setError(explain(failure)); setBusy(false) }
   }
   const toggle = (id: TerritoryId) => setForm({ ...form, affinities: form.affinities.includes(id) ? form.affinities.filter((item) => item !== id) : [...form.affinities, id] })
   return <form className="pilot-form" onSubmit={save}>
+    {kept && <p className="pilot-notice" role="status">{t('Recuperamos o que você ainda não tinha salvado. Cancelar volta ao que está no servidor.')}</p>}
     <label htmlFor="edit-name">{t('Nome que os membros veem')}</label>
     <input id="edit-name" required minLength={2} maxLength={40} value={form.displayName} onChange={(event) => setForm({ ...form, displayName: event.target.value })} />
     <label htmlFor="edit-bio">{t('Bio, até 280 caracteres')}</label>
@@ -31,12 +40,13 @@ function EditProfile({ profile, community, explain, onSaved, onCancel }: { profi
     <fieldset className="pilot-avatars"><legend>{t('Seu avatar')}</legend>{demoAvatars.map((avatar) => <label key={avatar.id}><input type="radio" name="edit-avatar" checked={form.avatarId === avatar.id} onChange={() => setForm({ ...form, avatarId: avatar.id })} /><span aria-hidden="true">{avatar.emoji}</span> {avatar.label}</label>)}</fieldset>
     <fieldset className="pilot-avatars"><legend>{t('Salas de que você mais gosta')}</legend>{territories.map((room) => <label key={room.id}><input type="checkbox" checked={form.affinities.includes(room.id as TerritoryId)} onChange={() => toggle(room.id as TerritoryId)} />{room.name}</label>)}</fieldset>
     <div role="alert">{error && <p className="pilot-error">{error}</p>}</div>
-    <div className="pilot-actions"><button type="button" disabled={busy} onClick={onCancel}>{t('Cancelar')}</button><button type="submit" className="primary-button" disabled={busy}>{busy ? t('Salvando…') : t('Salvar perfil')}</button></div>
+    <div className="pilot-actions"><button type="button" disabled={busy} onClick={() => { drafts.setForm('profile', null); onCancel() }}>{t('Cancelar')}</button><button type="submit" className="primary-button" disabled={busy}>{busy ? t('Salvando…') : t('Salvar perfil')}</button></div>
   </form>
 }
 
-export default function PilotProfile({ community, memberId, own, blocked, reported, explain, accountPanel, onRecheck, onBack, onOpenProfile, onChangeBlock, onReport }: {
+export default function PilotProfile({ community, drafts, memberId, own, blocked, reported, explain, accountPanel, onRecheck, onBack, onOpenProfile, onChangeBlock, onReport }: {
   community: CommunityService
+  drafts: ReturnType<typeof createDrafts>
   memberId: string
   own: boolean
   blocked: Member[]
@@ -50,7 +60,7 @@ export default function PilotProfile({ community, memberId, own, blocked, report
   onReport: (target: ReportTarget) => void
 }) {
   const [profile, setProfile] = useState<MemberProfile | 'loading' | 'gone' | 'failed'>('loading')
-  const [editing, setEditing] = useState(false)
+  const [editing, setEditing] = useState(() => own && !!drafts.getForm('profile'))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
@@ -80,7 +90,7 @@ export default function PilotProfile({ community, memberId, own, blocked, report
     {profile === 'loading' ? <p role="status">{t('Carregando…')}</p>
       : profile === 'failed' ? <button type="button" className="primary-button" onClick={() => void load()}>{t('Tentar de novo')}</button>
       : profile === 'gone' ? <p>{t('Este perfil não existe mais.')}</p>
-      : editing ? <><h1>{t('Editar perfil')}</h1><EditProfile profile={profile} community={community} explain={explain} onCancel={() => setEditing(false)} onSaved={(saved) => { setProfile(saved); setEditing(false) }} /></>
+      : editing ? <><h1>{t('Editar perfil')}</h1><EditProfile profile={profile} community={community} drafts={drafts} explain={explain} onCancel={() => setEditing(false)} onSaved={(saved) => { setProfile(saved); setEditing(false) }} /></>
       : <>
         <div className="pilot-person"><span aria-hidden="true">{avatarEmoji(profile.avatarId)}</span><div><h1>{profile.displayName}</h1><p>@{profile.handle}</p></div></div>
         {profile.bio && <p className="pilot-bio">{profile.bio}</p>}

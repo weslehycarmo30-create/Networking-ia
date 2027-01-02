@@ -7,7 +7,7 @@ import { roleNames } from './PilotStaff'
 import './pilot.css'
 import { communityRules, COMMUNITY_RULES_VERSION, communityRulesTitle } from '../data/community-rules'
 import { demoAvatars } from '../data/demo'
-import { t } from '../i18n/index'
+import { LOCALE_CHANGE_EVENT, t } from '../i18n/index'
 import { AccountError } from '../services/account-errors'
 import type { AccountService, AccountState } from '../services/contracts'
 import { clearDrafts } from '../services/room-feed'
@@ -22,6 +22,14 @@ const messageOf = (error: unknown) => (error instanceof AccountError ? error : n
 const isNative = () => (window as Window & { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.() ?? false
 const RESEND_SECONDS = 60
 const sessionOwner = (value: string) => { try { return (JSON.parse(value) as { userId?: string } | null)?.userId } catch { return undefined } }
+
+/** The invite form, only while the page reloads in another language: this tab's storage, emptied as soon as
+    the page is back, because it has the code. */
+const INVITE_FORM_KEY = 'olimpo:pilot-invite-form'
+type InviteForm = { email: string; code: string; handle: string; displayName: string; avatarId: string; isAdult: boolean }
+function readInviteForm(): InviteForm | null {
+  try { return JSON.parse(window.sessionStorage.getItem(INVITE_FORM_KEY) ?? 'null') as InviteForm | null } catch { return null }
+}
 
 /** Runs one request at a time and keeps what went wrong. */
 function useRequest() {
@@ -101,10 +109,16 @@ function SignIn({ account, native, notice, onAccount }: { account: AccountServic
   </>
 }
 
-function Invite({ account, email, onAccount, onSignOut }: { account: AccountService; email: string; onAccount: (state: AccountState) => void; onSignOut: () => void }) {
-  const [form, setForm] = useState({ code: '', handle: '', displayName: '', avatarId: demoAvatars[0].id })
-  const [isAdult, setIsAdult] = useState(false)
+function Invite({ account, email, kept, onAccount, onSignOut }: { account: AccountService; email: string; kept: InviteForm | null; onAccount: (state: AccountState) => void; onSignOut: () => void }) {
+  const [form, setForm] = useState({ code: kept?.code ?? '', handle: kept?.handle ?? '', displayName: kept?.displayName ?? '', avatarId: kept?.avatarId ?? demoAvatars[0].id })
+  const [isAdult, setIsAdult] = useState(kept?.isAdult ?? false)
+  // Never kept: the rules are about to appear in another language.
   const [acceptsRules, setAcceptsRules] = useState(false)
+  useEffect(() => {
+    const keep = () => { try { window.sessionStorage.setItem(INVITE_FORM_KEY, JSON.stringify({ email, ...form, isAdult } satisfies InviteForm)) } catch { /* Then it is typed again. */ } }
+    window.addEventListener(LOCALE_CHANGE_EVENT, keep)
+    return () => window.removeEventListener(LOCALE_CHANGE_EVENT, keep)
+  }, [email, form, isAdult])
   const { busy, error, run } = useRequest()
   const field = (name: keyof typeof form) => ({ value: form[name], onChange: (event: { target: { value: string } }) => setForm({ ...form, [name]: event.target.value }) })
   const submit = (event: FormEvent) => {
@@ -186,6 +200,8 @@ export default function PilotApp({ server }: { server: ServerConfig }) {
   })
   const [state, setState] = useState<AccountState | 'loading' | 'failed'>('loading')
   const [notice, setNotice] = useState('')
+  const [inviteForm] = useState(readInviteForm)
+  useEffect(() => { try { window.sessionStorage.removeItem(INVITE_FORM_KEY) } catch { /* Nothing was kept. */ } }, [])
 
   // Changes when somebody comes in or leaves: an answer about the account of before no longer counts.
   const visit = useRef(0)
@@ -241,7 +257,7 @@ export default function PilotApp({ server }: { server: ServerConfig }) {
   </EntryPage>
   switch (state.status) {
     case 'signed-out': return <EntryPage><SignIn account={account} native={native} notice={notice} onAccount={enter} /></EntryPage>
-    case 'needs-invite': return <EntryPage><Invite account={account} email={state.email} onAccount={enter} onSignOut={leave} /></EntryPage>
+    case 'needs-invite': return <EntryPage><Invite account={account} email={state.email} kept={inviteForm?.email === state.email ? inviteForm : null} onAccount={enter} onSignOut={leave} /></EntryPage>
     case 'suspended': return <EntryPage>
       <h1>{t('Conta suspensa')}</h1>
       <p>{t('A conta {email} foi suspensa pela moderação e não pode usar o piloto. Você ainda pode sair ou excluir a conta.', { email: state.email })}</p>
