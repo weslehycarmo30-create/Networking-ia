@@ -16,7 +16,7 @@
 | `20261229120000_pilot_foundation.sql` | A base | `20261230022431` | `a2016423db6bb72565176885c6b54ce3` |
 | `20261230120000_message_changes.sql` | `messages.updated_at`, para as salas buscarem só o que mudou | `20261230030039` | `2efb31b73363857fcf59876a1b2adfc8` |
 | `20261230130000_report_conflicts.sql` | Quem é denunciado não participa da própria denúncia; cancelar convite | `20261230095042` | `210775f534d795f56d33515e9acf5e2b` |
-| `20270102120000_suspend_once.sql` | Repetir uma suspensão ou reativação não grava outra linha no registro | **ainda não aplicada** | `38e0d0fb38f7330be43608fb0fcbc907` |
+| `20270102120000_staff_log_once.sql` | Repetir uma suspensão, reativação ou mudança de função não grava outra linha no registro; dois administradores não tiram um ao outro ao mesmo tempo | **ainda não aplicada** | `36078cae1445329701fc9eb2f8d0a853` |
 
 - **Os três arquivos aplicados estão congelados.** O quarto espera o "sim" do proprietário; o app funciona com ou sem ele. Toda mudança no banco é um arquivo novo, aplicado só com um novo "sim" do proprietário.
 - **Não reaplicar.** O número registrado no servidor é o da hora da aplicação e difere do nome do arquivo, mas o conteúdo é o mesmo. Compare pelo **nome**, não pelo número.

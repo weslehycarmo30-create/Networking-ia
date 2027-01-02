@@ -163,6 +163,14 @@ begin
   perform t.is('ana does not see the report', t.run(ana, 'select count(id) from public.reports'), '0');
   perform t.is('participant closes no report', t.run(ana, format('select public.close_report(%L, ''dismissed'')', rep)), 'ERR OLIMPO_NOT_ALLOWED');
   perform t.is('admin names a moderator', t.run(admin, format('select public.set_role(%L, ''moderator'')::text', mod)), '');
+  perform t.is('naming again is not an error', t.run(admin, format('select public.set_role(%L, ''moderator'')::text', mod)), '');
+  perform t.is('and leaves one line in the log', (select string_agg(actor_id || ' ' || detail, ',') from public.moderation_log where action = 'set_role' and target_id = mod), admin || ' moderator');
+  perform t.is('repeating does not skip the rules for a role', t.run(mod, format('select public.set_role(%L, ''admin'')', admin)), 'ERR OLIMPO_NOT_ALLOWED');
+  perform t.is('nobody confirms their own role', t.run(admin, format('select public.set_role(%L, ''admin'')', admin)), 'ERR OLIMPO_NOT_ALLOWED');
+  perform t.is('nor the role of who is not a member', t.run(admin, format('select public.set_role(%L, ''participant'')', outsider)), 'ERR OLIMPO_NOT_ALLOWED');
+  perform t.is('a role that does not exist is refused', t.run(admin, format('select public.set_role(%L, ''king'')', mod)), 'ERR %memberships_role_check%');
+  perform t.is('no role is refused', t.run(admin, format('select public.set_role(%L, null)', mod)), 'ERR %');
+  perform t.is('he is still a moderator', (select role from public.memberships where user_id = mod), 'moderator');
   perform t.is('moderator sees the report', t.run(mod, 'select count(id) from public.reports'), '3');
   perform t.is('and what was reported', t.run(mod, 'select count(*) from public.report_evidence'), '3');
   -- What the staff screen reads (src/services/supabase-staff.ts): the links it names, and every column.
