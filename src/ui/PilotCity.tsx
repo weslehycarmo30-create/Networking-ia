@@ -14,6 +14,7 @@ import PilotConfirm, { type Confirmation } from './PilotConfirm'
 import PilotProfile from './PilotProfile'
 import PilotReport from './PilotReport'
 import PilotRoom from './PilotRoom'
+import { LoadFailed, useReading } from './useReading'
 import PilotStaff, { type StaffTab } from './PilotStaff'
 
 export const avatarEmoji = (avatarId: string) => (demoAvatars.find((avatar) => avatar.id === avatarId) ?? demoAvatars[0]).emoji
@@ -26,7 +27,8 @@ export default function PilotCity({ community, staff, memberId, role, accountPan
   memberId: string
   role: Role
   accountPanel: ReactNode
-  onRecheck: () => Promise<void>
+  /** false when the server did not answer. */
+  onRecheck: () => Promise<boolean>
 }) {
   const [drafts] = useState(() => createDrafts(window.localStorage, memberId))
   const [screen, setScreen] = useState<Screen>({ name: 'plaza' })
@@ -34,7 +36,6 @@ export default function PilotCity({ community, staff, memberId, role, accountPan
   const [reported, setReported] = useState<string[]>([])
   const [reporting, setReporting] = useState<ReportTarget | null>(null)
   const [confirming, setConfirming] = useState<Confirmation | null>(null)
-  const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
 
   /** Text for the person, and a look at the account when the answer suggests it changed. */
@@ -44,15 +45,10 @@ export default function PilotCity({ community, staff, memberId, role, accountPan
     return known.message
   }, [onRecheck])
 
-  const loadOwnLists = useCallback(async () => {
-    setError('')
-    try {
-      const [people, items] = await Promise.all([community.listBlocked(), community.listReported()])
-      setBlocked(people)
-      setReported(items)
-    } catch (failure) { setError(explain(failure)) }
-  }, [community, explain])
-  useEffect(() => { void loadOwnLists() }, [loadOwnLists])
+  const ownLists = useReading(useCallback(async () => {
+    const [people, items] = await Promise.all([community.listBlocked(), community.listReported()])
+    return () => { setBlocked(people); setReported(items) }
+  }, [community]), explain)
 
   const go = (next: Screen) => { setNotice(''); setScreen(next); window.scrollTo(0, 0) }
   const openProfile = (id: string) => { if (screen.name !== 'profile') go({ name: 'profile', memberId: id, back: screen }); else if (screen.memberId !== id) go({ ...screen, memberId: id }) }
@@ -92,9 +88,7 @@ export default function PilotCity({ community, staff, memberId, role, accountPan
     <div role="status">{notice && <p className="pilot-notice">{notice}</p>}</div>
 
     {/* Without the list of blocked people, a room could show someone the person chose not to see. */}
-    {blocked === null ? <main className="pilot-page">{error
-      ? <><p className="pilot-error" role="alert">{error}</p><button type="button" className="primary-button" onClick={() => void loadOwnLists()}>{t('Tentar de novo')}</button></>
-      : <p role="status">{t('Carregando…')}</p>}</main>
+    {blocked === null ? <main className="pilot-page"><LoadFailed reading={ownLists} />{!ownLists.error && <p role="status">{t('Carregando…')}</p>}</main>
     : room ? <PilotRoom key={room.id} room={room} community={community} memberId={memberId} blocked={blocked} reported={reported} drafts={drafts} staff={isStaff(role)} explain={explain} onRecheck={onRecheck} onBack={() => go({ name: 'plaza' })} onOpenProfile={openProfile} onReport={setReporting} />
     : screen.name === 'profile' ? <PilotProfile key={screen.memberId} community={community} drafts={drafts} memberId={screen.memberId} own={own} blocked={blocked} reported={reported} explain={explain} accountPanel={accountPanel} onRecheck={onRecheck} onBack={() => go(screen.back)} onOpenProfile={openProfile} onChangeBlock={changeBlock} onReport={setReporting} />
     : screen.name === 'staff' && isStaff(role) ? <PilotStaff staff={staff} community={community} me={{ id: memberId, role }} tab={screen.tab} explain={explain} onTab={(tab) => go({ name: 'staff', tab })} onRecheck={onRecheck} onConfirm={setConfirming} onNotice={setNotice} onOpenProfile={openProfile} />

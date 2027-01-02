@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs'
 import { afterEach, beforeEach, describe, it } from 'node:test'
 import { AccountError, type AccountErrorCode } from '../src/services/account-errors'
 import type { RoomMessage } from '../src/services/contracts'
-import { changesSince, clearDrafts, createDrafts, createRoomFeed, mergeChanges, nextPollDelay, POLL_MS } from '../src/services/room-feed'
+import { changesSince, clearDrafts, createDrafts, createRoomFeed, mergeChanges, retryDelay } from '../src/services/room-feed'
 import { createSupabaseClient, SESSION_KEY } from '../src/services/supabase-client'
 import { createSupabaseCommunity } from '../src/services/supabase-community'
 
@@ -155,7 +155,7 @@ describe('conexão e sessão', () => {
   })
 
   it('espera mais a cada falha, até um limite, e volta ao normal', () => {
-    assert.deepEqual([0, 1, 2, 3, 10].map(nextPollDelay), [POLL_MS, 16_000, 32_000, 64_000, 64_000])
+    assert.deepEqual([1, 2, 3, 4, 5, 6, 20].map(retryDelay), [2000, 4000, 8000, 16_000, 32_000, 60_000, 60_000])
   })
 })
 

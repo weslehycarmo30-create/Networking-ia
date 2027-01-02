@@ -1,12 +1,14 @@
 // OLIMPO-113: profiles of the pilot. The person edits their own; other people's can be blocked or reported.
-import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { useCallback, useState, type FormEvent, type ReactNode } from 'react'
 import { demoAvatars } from '../data/demo'
 import { territories } from '../data/territories'
 import type { TerritoryId } from '../domain/models'
 import { t } from '../i18n/index'
+import { AccountError } from '../services/account-errors'
 import type { CommunityService, Member, MemberProfile } from '../services/contracts'
 import type { createDrafts } from '../services/room-feed'
 import { avatarEmoji, type ReportTarget } from './PilotCity'
+import { LoadFailed, useReading } from './useReading'
 
 const splitInterests = (value: string) => value.split(',').map((item) => item.trim()).filter(Boolean)
 
@@ -53,28 +55,23 @@ export default function PilotProfile({ community, drafts, memberId, own, blocked
   reported: string[]
   explain: (failure: unknown) => string
   accountPanel: ReactNode
-  onRecheck: () => Promise<void>
+  onRecheck: () => Promise<boolean>
   onBack: () => void
   onOpenProfile: (memberId: string) => void
   onChangeBlock: (person: Member, block: boolean) => Promise<void>
   onReport: (target: ReportTarget) => void
 }) {
-  const [profile, setProfile] = useState<MemberProfile | 'loading' | 'gone' | 'failed'>('loading')
+  const [profile, setProfile] = useState<MemberProfile | 'loading' | 'gone'>('loading')
   const [editing, setEditing] = useState(() => own && !!drafts.getForm('profile'))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
-  const load = useCallback(async () => {
-    setError('')
-    setProfile('loading')
-    try {
-      const found = await community.getProfile(memberId)
-      // To a suspended person the server shows nobody, not an error.
-      if (!found) void onRecheck()
-      setProfile(found ?? 'gone')
-    } catch (failure) { setError(explain(failure)); setProfile('failed') }
-  }, [community, memberId, explain, onRecheck])
-  useEffect(() => { void load() }, [load])
+  const reading = useReading(useCallback(async () => {
+    const found = await community.getProfile(memberId)
+    // To a suspended person the server shows nobody, not an error: only who is still in can read "gone".
+    if (!found && !await onRecheck()) throw new AccountError('offline')
+    return () => setProfile(found ?? 'gone')
+  }, [community, memberId, onRecheck]), explain)
 
   async function changeBlock(person: Member, block: boolean) {
     if (busy) return
@@ -87,8 +84,8 @@ export default function PilotProfile({ community, drafts, memberId, own, blocked
   return <main className="pilot-page">
     <button type="button" className="back-link room-back" onClick={onBack}><span aria-hidden="true">←</span> {t('Voltar')}</button>
     <div role="alert">{error && <p className="pilot-error">{error}</p>}</div>
-    {profile === 'loading' ? <p role="status">{t('Carregando…')}</p>
-      : profile === 'failed' ? <button type="button" className="primary-button" onClick={() => void load()}>{t('Tentar de novo')}</button>
+    <LoadFailed reading={reading} />
+    {profile === 'loading' ? !reading.error && <p role="status">{t('Carregando…')}</p>
       : profile === 'gone' ? <p>{t('Este perfil não existe mais.')}</p>
       : editing ? <><h1>{t('Editar perfil')}</h1><EditProfile profile={profile} community={community} drafts={drafts} explain={explain} onCancel={() => setEditing(false)} onSaved={(saved) => { setProfile(saved); setEditing(false) }} /></>
       : <>

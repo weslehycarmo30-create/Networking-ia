@@ -5,8 +5,9 @@ import type { MessageReactionEmoji, TerritoryRoom } from '../domain/models'
 import { getLocale, t } from '../i18n/index'
 import { AccountError } from '../services/account-errors'
 import type { CommunityService, Member, RoomMessage } from '../services/contracts'
-import { createRoomFeed, FULL_RELOAD_MS, nextPollDelay, type createDrafts } from '../services/room-feed'
+import { createRoomFeed, FULL_RELOAD_MS, POLL_MS, type createDrafts } from '../services/room-feed'
 import { avatarEmoji, type ReportTarget } from './PilotCity'
+import { LoadFailed, useReading } from './useReading'
 
 const reactionOptions: { emoji: MessageReactionEmoji; label: string }[] = [
   { emoji: '👍', label: t('Gostei') },
@@ -29,14 +30,15 @@ export default function PilotRoom({ room, community, memberId, blocked, reported
   /** Moderators and administrators remove other people's messages too. */
   staff: boolean
   explain: (failure: unknown) => string
-  onRecheck: () => Promise<void>
+  onRecheck: () => Promise<boolean>
   onBack: () => void
   onOpenProfile: (memberId: string) => void
   onReport: (target: ReportTarget) => void
 }) {
   const [messages, setMessages] = useState<RoomMessage[] | null>(null)
   const [hasEarlier, setHasEarlier] = useState(false)
-  const [connection, setConnection] = useState('')
+  const [earlierError, setEarlierError] = useState('')
+  const [checked, setChecked] = useState(false)
   const [text, setText] = useState(() => drafts.get(room.id))
   const [replyToId, setReplyToId] = useState<string | null>(() => drafts.replyTo(room.id))
   const editDraft = `edit:${room.id}`
@@ -53,35 +55,18 @@ export default function PilotRoom({ room, community, memberId, blocked, reported
 
   const [{ refresh, loadEarlier }] = useState(() => createRoomFeed(community, room.id, (next, more) => { setMessages(next); setHasEarlier(more) }))
 
-  useEffect(() => {
-    let stopped = false
-    let timer = 0
-    let failures = 0
-    let lastFull = 0
-    const tick = async () => {
-      window.clearTimeout(timer)
-      if (stopped || document.hidden) return
-      // A full reading now and then also takes out messages of deleted accounts, and notices a suspension.
-      const full = Date.now() - lastFull > FULL_RELOAD_MS
-      try {
-        await refresh(full)
-        // Also on entering: to a suspended person the server shows an empty room, not an error.
-        if (full) { void onRecheck(); lastFull = Date.now() }
-        failures = 0
-        if (!stopped) setConnection('')
-      } catch (failure) {
-        failures += 1
-        if (!stopped) setConnection(explain(failure))
-      }
-      window.clearTimeout(timer)
-      if (!stopped) timer = window.setTimeout(() => void tick(), nextPollDelay(failures))
+  const lastFull = useRef(0)
+  const reading = useReading(useCallback(async () => {
+    // A full reading now and then also takes out messages of deleted accounts, and notices a suspension.
+    const full = Date.now() - lastFull.current > FULL_RELOAD_MS
+    await refresh(full)
+    if (full) {
+      // Also on entering: to a suspended person the server shows an empty room, not an error.
+      if (!await onRecheck()) throw new AccountError('offline')
+      lastFull.current = Date.now()
     }
-    const now = () => void tick()
-    now()
-    document.addEventListener('visibilitychange', now)
-    window.addEventListener('online', now)
-    return () => { stopped = true; window.clearTimeout(timer); document.removeEventListener('visibilitychange', now); window.removeEventListener('online', now) }
-  }, [refresh, explain, onRecheck])
+    return () => setChecked(true)
+  }, [refresh, onRecheck]), explain, POLL_MS)
 
   // Follows the conversation only when the person is already at the end of it.
   useLayoutEffect(() => { if (atEnd.current && list.current) list.current.scrollTop = list.current.scrollHeight }, [messages])
@@ -109,8 +94,9 @@ export default function PilotRoom({ room, community, memberId, blocked, reported
   async function showEarlier() {
     if (busy) return
     setBusy(true)
+    setEarlierError('')
     atEnd.current = false
-    try { await loadEarlier() } catch (failure) { setConnection(explain(failure)) } finally { setBusy(false) }
+    try { await loadEarlier() } catch (failure) { setEarlierError(explain(failure)) } finally { setBusy(false) }
   }
 
   async function send(event: FormEvent) {
@@ -152,11 +138,12 @@ export default function PilotRoom({ room, community, memberId, blocked, reported
     <button type="button" className="back-link room-back" onClick={onBack}><span aria-hidden="true">←</span> {t('Voltar à Praça Central')}</button>
     <section className="room-heading"><span className="room-icon" aria-hidden="true" style={{ '--territory': room.color } as CSSProperties}>{room.symbol}</span><div><div className="eyebrow">{room.domain}</div><h1>{room.name}</h1><p>{room.description}</p></div></section>
     <section className="chat-panel" aria-label={t('Conversa em {name}', { name: room.name })}>
-      <div role="status">{connection && <p className="pilot-error">{connection} {messages && t('As mensagens abaixo podem estar desatualizadas.')}</p>}</div>
+      <LoadFailed reading={reading} note={messages?.length ? t('As mensagens abaixo podem estar desatualizadas.') : undefined} />
       <div className="message-list" ref={list} role="log" aria-label={t('Mensagens')} tabIndex={0} onScroll={(event) => { const box = event.currentTarget; atEnd.current = box.scrollHeight - box.scrollTop - box.clientHeight < 60 }}>
-        {messages === null && !connection && <p role="status">{t('Carregando…')}</p>}
+        {(messages === null || visible.length === 0 && !checked) && !reading.error && <p role="status">{t('Carregando…')}</p>}
         {hasEarlier && <button type="button" className="pilot-earlier" disabled={busy} onClick={() => void showEarlier()}>{t('Carregar mensagens anteriores')}</button>}
-        {messages !== null && visible.length === 0 && <p className="message-empty">{t('Ainda não há mensagens nesta sala. Escreva a primeira.')}</p>}
+        {earlierError && <p className="pilot-error" role="alert">{earlierError}</p>}
+        {messages !== null && visible.length === 0 && checked && !reading.error && <p className="message-empty">{t('Ainda não há mensagens nesta sala. Escreva a primeira.')}</p>}
         {visible.map((message) => {
           const own = message.author.id === memberId
           const source = message.replyToId ? messages?.find((item) => item.id === message.replyToId) : undefined

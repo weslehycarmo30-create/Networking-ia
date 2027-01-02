@@ -1,6 +1,6 @@
 // OLIMPO-114: the screen of moderators and administrators. It hides what does not apply to the person
 // (src/services/staff-rules.ts); the database refuses it anyway.
-import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useCallback, useState, type FormEvent, type ReactNode } from 'react'
 import { territories } from '../data/territories'
 import { getLocale, t } from '../i18n/index'
 import { AccountError } from '../services/account-errors'
@@ -9,6 +9,7 @@ import { canChangeRole, canSuspend, createInvite } from '../services/staff-rules
 import { STAFF_MEMBERS, STAFF_PAGE } from '../services/supabase-staff'
 import type { Confirmation } from './PilotConfirm'
 import { reasons } from './ReportDialog'
+import { LoadFailed, useReading } from './useReading'
 
 export const roleNames: Record<Role, string> = { participant: t('Participante'), moderator: t('Moderador'), admin: t('Administrador') }
 export type StaffTab = 'reports' | 'members' | 'log' | 'invite'
@@ -58,7 +59,7 @@ export default function PilotStaff({ staff, community, me, tab, explain, onTab, 
   tab: StaffTab
   explain: (failure: unknown) => string
   onTab: (tab: StaffTab) => void
-  onRecheck: () => Promise<void>
+  onRecheck: () => Promise<boolean>
   onConfirm: (request: Confirmation) => void
   onNotice: (text: string) => void
   onOpenProfile: (memberId: string) => void
@@ -68,33 +69,31 @@ export default function PilotStaff({ staff, community, me, tab, explain, onTab, 
   const [actions, setActions] = useState<StaffAction[] | null>(null)
   const [invites, setInvites] = useState<OpenInvite[] | null>(null)
   const [search, setSearch] = useState('')
-  const [error, setError] = useState('')
-  const latest = useRef(0)
 
-  const load = useCallback(async () => {
-    // Only the last reading counts: an older one could bring back what was just done.
-    const turn = ++latest.current
-    const show = <T,>(set: (value: T) => void) => (value: T) => { if (turn === latest.current) set(value) }
-    setError('')
-    try {
-      if (tab === 'reports') await staff.listOpenReports().then(show(setReports))
-      else if (tab === 'members') await staff.listMembers().then(show(setMembers))
-      else if (tab === 'log') await staff.listActions().then(show(setActions))
-      else await staff.listOpenInvites().then(show(setInvites))
-    } catch (failure) { if (turn === latest.current) setError(explain(failure)) }
-  }, [staff, tab, explain])
-  useEffect(() => { void load(); return () => { latest.current += 1 } }, [load])
-  // The role may have changed since the app was opened.
-  useEffect(() => { void onRecheck() }, [tab, onRecheck])
+  const reading = useReading(useCallback(async () => {
+    // The role may have changed since the app was opened, and then the server shows empty lists, not an error.
+    const known = onRecheck()
+    const sure = async <T,>(list: Promise<T[]>) => {
+      const [items, answered] = await Promise.all([list, known])
+      if (items.length === 0 && !answered) throw new AccountError('offline')
+      return items
+    }
+    if (tab === 'reports') { const items = await sure(staff.listOpenReports()); return () => setReports(items) }
+    if (tab === 'members') { const items = await sure(staff.listMembers()); return () => setMembers(items) }
+    if (tab === 'log') { const items = await sure(staff.listActions()); return () => setActions(items) }
+    const items = await sure(staff.listOpenInvites())
+    return () => setInvites(items)
+  }, [staff, tab, onRecheck]), explain)
+  const { error, reload } = reading
 
   /** Runs after the person confirms. The lists are read again even when the server refuses. */
   const confirm = (request: Omit<Confirmation, 'run'>, task: () => Promise<void>, done: string) => onConfirm({ ...request, run: async () => {
     try { await task() } catch (failure) {
-      if (failure instanceof AccountError && failure.code === 'not-allowed') { void onRecheck(); void load(); throw new AccountError('staff-refused') }
+      if (failure instanceof AccountError && failure.code === 'not-allowed') { void reload(); throw new AccountError('staff-refused') }
       throw failure
     }
     onNotice(done)
-    await load()
+    await reload()
   } })
   const suspend = (person: StaffMember) => person.suspended
     ? confirm({ title: t('Reativar {name}?', { name: person.displayName }), text: t('A pessoa volta a ler e escrever nas salas.'), action: t('Reativar') }, () => staff.setSuspended(person.id, false), t('{name} pode usar o piloto de novo.', { name: person.displayName }))
@@ -142,8 +141,8 @@ export default function PilotStaff({ staff, community, me, tab, explain, onTab, 
   return <main className="pilot-page pilot-staff">
     <h1>{t('Equipe')}</h1>
     <nav className="pilot-tabs" aria-label={t('Áreas da equipe')}>{(Object.keys(tabNames) as StaffTab[]).filter((item) => item !== 'invite' || me.role === 'admin').map((item) => <button type="button" key={item} aria-current={tab === item ? 'page' : undefined} onClick={() => onTab(item)}>{tabNames[item]}</button>)}</nav>
-    <div role="alert">{error && <p className="pilot-error">{error}</p>}</div>
-    {error ? <button type="button" className="primary-button" onClick={() => void load()}>{t('Tentar de novo')}</button> : loading && <p role="status">{t('Carregando…')}</p>}
+    <LoadFailed reading={reading} />
+    {!error && loading && <p role="status">{t('Carregando…')}</p>}
 
     {tab === 'reports' && reports && <>
       {/* After a failed reading the list may be old: it cannot say that there is nothing. */}
@@ -190,7 +189,7 @@ export default function PilotStaff({ staff, community, me, tab, explain, onTab, 
       <ul className="pilot-people">{actions.map((item) => <li key={item.id}><div>{describe(item)}{item.action === 'remove_message' && <blockquote className="pilot-copy">{item.detail}</blockquote>}<small><time dateTime={item.createdAt}>{formatDate(item.createdAt)}</time> · {item.actor ? `${item.actor.displayName} @${item.actor.handle}` : t('conta excluída')}</small></div></li>)}</ul>
     </>}
 
-    {tab === 'invite' && me.role === 'admin' && <InviteForm staff={staff} me={me.id} known={invites} explain={explain} onCreated={() => void load()}>
+    {tab === 'invite' && me.role === 'admin' && <InviteForm staff={staff} me={me.id} known={invites} explain={explain} onCreated={() => void reload()}>
       {invites && <>
         <h2>{t('Convites ainda não usados')}</h2>
         {invites.length === 0 ? !error && <p>{t('Nenhum convite esperando uso.')}</p> : <ul className="pilot-people">{invites.map((invite) => <li key={invite.id}>

@@ -30,10 +30,10 @@ function server() {
       case '/auth/v1/verify': { state.ended = false; return ok({ access_token: `${body.token}-token`, refresh_token: 'r', expires_in: 3600, user: { id: body.token, email: `${body.token}@example.test` } }) }
       case '/auth/v1/token': return { status: 400, body: { error_code: 'refresh_token_not_found' } }
       case '/auth/v1/logout': return { status: 204 }
-      case '/rest/v1/memberships': return ok(state.members ? [{ role: state.role[me], status: state.status[me] }] : [])
+      case '/rest/v1/memberships': return ok(!query.get('user_id') ? Object.keys(state.role).map((id) => ({ role: state.role[id], status: state.status[id], person: person(id) })) : state.members ? [{ role: state.role[me], status: state.status[me] }] : [])
       case '/rest/v1/profiles': return method === 'PATCH' ? ok([{ ...person(me), ...body }]) : ok(active ? [person(query.get('id')!.slice(3))] : [])
       case '/rest/v1/messages': return ok(!active ? [] : state.messages.filter((item) => !query.get('id') || query.get('id') === `eq.${item.id}`).toReversed())
-      case '/rest/v1/blocks': return ok([])
+      case '/rest/v1/blocks': case '/rest/v1/moderation_log': return ok([])
       case '/rest/v1/reports': return ok(query.get('reporter_id') ? [] : state.reports)
       case '/rest/v1/invite_codes': return ok(state.invites)
       case '/rest/v1/rpc/create_invite': state.invites.unshift({ id: `i${state.invites.length + 1}`, role: 'participant', created_at: at, expires_at: '2027-01-30T10:00:00+00:00', creator: person(me) }); return ok('AAAA-BBBB-CCCC-DDDD')
@@ -259,5 +259,161 @@ describe('editar uma mensagem já removida', () => {
     await app.click('Salvar edição')
     await app.shows('Sua conta não tem permissão para isso.')
     assert.equal(app.field('edit-m2')?.value, 'texto novo')
+  })
+})
+
+// OLIMPO-118: phones say "online" some seconds before the network works. Waits run 100 times faster here.
+describe('a internet cai e volta', () => {
+  let down = false
+  let waits: number[] = []
+  const realWait = browser.setTimeout
+  beforeEach(() => {
+    down = false
+    waits = []
+    browser.setTimeout = ((run: () => void, ms = 0) => { waits.push(ms); return realWait(run, ms / 100) }) as typeof realWait
+    s.intercept = () => { if (down) throw new TypeError('Failed to fetch'); return undefined }
+  })
+  afterEach(() => { browser.setTimeout = realWait; browser.document.hidden = false })
+  const writes = () => s.calls.filter((path) => /rpc|otp|verify/.test(path))
+
+  const screens: Record<string, { who: Person; go: () => Promise<void>; then: string; never: RegExp }> = {
+    'sala': { who: 'bia', go: room, then: 'texto de ana', never: /Ainda não há mensagens/ },
+    'perfil': { who: 'bia', go: () => app.click('Perfil'), then: 'Bio de bia', never: /não existe mais/ },
+    'denúncias': { who: 'ana', go: () => app.click('Equipe'), then: 'Nenhuma denúncia aberta.', never: /Nenhuma denúncia/ },
+    'membros': { who: 'ana', go: async () => { await app.click('Equipe'); await app.click('Membros') }, then: 'Pessoas na lista', never: /Pessoas na lista/ },
+    'registro': { who: 'ana', go: async () => { await app.click('Equipe'); await app.click('Registro') }, then: 'Nenhuma ação registrada.', never: /Nenhuma ação/ },
+    'convites': { who: 'ana', go: async () => { await app.click('Equipe'); await app.click('Convite') }, then: 'Nenhum convite esperando uso.', never: /Nenhum convite/ },
+  }
+  for (const [name, { who, go, then, never }] of Object.entries(screens)) it(`${name}: abre sem rede, diz que falhou e volta sozinha`, async () => {
+    await enterAs(who)
+    await app.shows('Praça Central')
+    down = true
+    await go()
+    await app.shows('Sem conexão com o servidor.')
+    assert.doesNotMatch(app.text(), never)
+    assert.ok(app.button('Tentar de novo'))
+    // "online" comes, and the network still fails for a while.
+    await app.fire(browser, 'online')
+    await app.settle(50)
+    await app.shows('Sem conexão com o servidor.')
+    down = false
+    await app.shows(then)
+    assert.doesNotMatch(app.text(), /Sem conexão/)
+    assert.deepEqual(writes(), [])
+  })
+
+  it('abrir o app sem rede: nem entrada, nem convite, e volta sozinho', async () => {
+    down = true
+    await enterAs('bia')
+    await app.shows('Sem conexão com o servidor.')
+    assert.doesNotMatch(app.text(), /Entrar no piloto|Use seu convite|suspensa/)
+    await app.fire(browser, 'online')
+    await app.settle(50)
+    down = false
+    await app.shows('Praça Central')
+  })
+
+  it('a conta responde e as listas da pessoa não: volta sozinho', async () => {
+    s.intercept = (path) => { if (down || /blocks/.test(path) && s.calls.filter((item) => item === path).length < 4) throw new TypeError('Failed to fetch'); return undefined }
+    await enterAs('bia')
+    await app.shows('Sem conexão com o servidor.')
+    await app.shows('Praça Central')
+  })
+
+  it('sessão vencida sem rede não manda entrar de novo', async () => {
+    const token = s.intercept
+    s.intercept = (path, act) => token(path, act) ?? (path.endsWith('/token') ? { status: 200, body: { access_token: 'bia-token', refresh_token: 'r2', expires_in: 3600, user: { id: 'bia', email: 'bia@example.test' } } } : undefined)
+    signedIn('bia')
+    const old = JSON.parse(browser.localStorage.getItem(SESSION)!)
+    browser.localStorage.setItem(SESSION, JSON.stringify({ ...old, expiresAt: 1 }))
+    down = true
+    await open()
+    await app.shows('Sem conexão com o servidor.')
+    await app.settle(60)
+    assert.doesNotMatch(app.text(), /Entrar no piloto|sessão terminou/)
+    down = false
+    await app.shows('Praça Central')
+  })
+
+  it('espera cada vez mais, para com o app escondido e tenta na hora ao voltar ou pelo botão', async () => {
+    await enterAs('bia')
+    await app.shows('Praça Central')
+    down = true
+    waits = []
+    await app.click('Perfil')
+    await app.settle(700)
+    assert.deepEqual(waits.slice(0, 5), [2000, 4000, 8000, 16_000, 32_000])
+    browser.document.hidden = true
+    await app.settle(700)
+    const before = s.calls.length
+    await app.settle(300)
+    assert.equal(s.calls.length, before)
+    browser.document.hidden = false
+    await app.fire(browser.document, 'visibilitychange')
+    assert.ok(s.calls.length > before, 'tenta na hora')
+    browser.setTimeout = (() => 0) as unknown as typeof realWait
+    await app.click('Tentar de novo')
+    await app.settle(20)
+    down = false
+    await app.click('Tentar de novo')
+    await app.shows('Bio de bia')
+  })
+
+  it('perder a rede com a tela aberta não tira o que está nela', async () => {
+    await enterAs('bia')
+    await room()
+    await app.shows('texto de ana')
+    down = true
+    await app.fire(browser, 'online')
+    await app.shows('As mensagens abaixo podem estar desatualizadas.')
+    await app.shows('texto de ana')
+    down = false
+    await app.settle(200)
+    assert.doesNotMatch(app.text(), /Sem conexão/)
+  })
+
+  it('mensagem, denúncia e convite que falharam nunca saem sozinhos', async () => {
+    await enterAs('ana')
+    await room()
+    await app.shows('texto de bia')
+    down = true
+    await app.type('pilot-message', 'só quando eu mandar')
+    await app.click('Enviar')
+    await app.shows('Sem conexão com o servidor.')
+    await app.click('Denunciar')
+    await app.type('pilot-report-reason', 'spam')
+    await app.click('Enviar denúncia')
+    await app.settle(20)
+    await app.click('Cancelar')
+    await app.click('Equipe')
+    await app.click('Convite')
+    await app.click('Criar convite')
+    await app.settle(20)
+    const sent = [s.calls.filter((path) => path.endsWith('/messages')).length, writes().length]
+    down = false
+    await app.fire(browser, 'online')
+    await app.settle(300)
+    assert.equal(writes().length, sent[1])
+    assert.equal(s.messages.length, 2)
+    assert.equal(s.invites.length, 0)
+  })
+
+  it('a pessoa foi suspensa e a conferência da conta falha: nada parece vazio nem apagado', async () => {
+    for (const enter of [room, () => app.click('Perfil')]) {
+      s.status.bia = 'active'
+      down = false
+      await enterAs('bia')
+      await app.shows('Praça Central')
+      s.status.bia = 'suspended'
+      const broken = { now: true }
+      s.intercept = (path) => { if (broken.now && path.endsWith('/memberships')) throw new TypeError('Failed to fetch'); return undefined }
+      await enter()
+      await app.shows('Sem conexão com o servidor.')
+      assert.doesNotMatch(app.text(), /Ainda não há mensagens|não existe mais/)
+      broken.now = false
+      await app.shows('Conta suspensa')
+      await app.close()
+    }
+    await open()
   })
 })

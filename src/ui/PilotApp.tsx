@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNod
 import LocalePicker from './LocalePicker'
 import PilotCity from './PilotCity'
 import { roleNames } from './PilotStaff'
+import { LoadFailed, useReading } from './useReading'
 import './pilot.css'
 import { communityRules, COMMUNITY_RULES_VERSION, communityRulesTitle } from '../data/community-rules'
 import { demoAvatars } from '../data/demo'
@@ -198,7 +199,7 @@ export default function PilotApp({ server }: { server: ServerConfig }) {
     const client = createSupabaseClient(server, env)
     return { account: createSupabaseAccount(client, env), community: createSupabaseCommunity(client), staff: createSupabaseStaff(client) }
   })
-  const [state, setState] = useState<AccountState | 'loading' | 'failed'>('loading')
+  const [state, setState] = useState<AccountState | 'loading'>('loading')
   const [notice, setNotice] = useState('')
   const [inviteForm] = useState(readInviteForm)
   useEffect(() => { try { window.sessionStorage.removeItem(INVITE_FORM_KEY) } catch { /* Nothing was kept. */ } }, [])
@@ -206,42 +207,46 @@ export default function PilotApp({ server }: { server: ServerConfig }) {
   // Changes when somebody comes in or leaves: an answer about the account of before no longer counts.
   const visit = useRef(0)
 
-  const load = useCallback(async () => {
+  const opening = useReading(useCallback(async () => {
     const turn = ++visit.current
-    try {
-      const next = await account.load()
-      if (turn === visit.current) setState(next)
-    } catch (error) {
-      if (turn !== visit.current) return
-      setNotice(messageOf(error))
-      const signedOut = error instanceof AccountError && ['session-expired', 'link-invalid', 'link-other-browser'].includes(error.code)
-      setState(signedOut ? { status: 'signed-out' } : 'failed')
+    const show = (next: AccountState, message?: string) => () => { if (turn === visit.current) { setState(next); if (message) setNotice(message) } }
+    try { return show(await account.load()) } catch (error) {
+      // Somebody came in or left meanwhile: this answer no longer matters.
+      if (turn !== visit.current) return () => undefined
+      if (error instanceof AccountError && ['session-expired', 'link-invalid', 'link-other-browser'].includes(error.code)) return show({ status: 'signed-out' }, error.message)
+      throw error
     }
-  }, [account])
+  }, [account]), messageOf)
+  const { reload } = opening
   useEffect(() => {
-    void load()
     // The e-mail link usually opens another tab; signing in or out there counts here too.
     const onStorage = (event: StorageEvent) => {
       if (event.key !== null && event.key !== SESSION_KEY) return
       // A renewed session is the same person: nothing to reload.
       if (event.oldValue && event.newValue && sessionOwner(event.oldValue) === sessionOwner(event.newValue)) return
-      void load()
+      void reload()
     }
     window.addEventListener('storage', onStorage)
     return () => window.removeEventListener('storage', onStorage)
-  }, [load])
+  }, [reload])
 
-  /** While someone is using the city: only a real answer changes the screen, never a lost connection. */
+  /** While someone is using the city: only a real answer changes the screen, never a lost connection.
+      false when there was no answer. */
   const recheck = useCallback(async () => {
     const turn = visit.current
     try {
       const next = await account.load()
-      if (turn !== visit.current) return
+      if (turn !== visit.current) return true
       if (next.status === 'signed-out') setNotice(new AccountError('session-expired').message)
       // The same person with the same role: nothing on the screen has to change.
       setState((now) => typeof now === 'object' && now.status === 'active' && next.status === 'active' && now.userId === next.userId && now.role === next.role ? now : next)
+      return true
     } catch (error) {
-      if (turn === visit.current && error instanceof AccountError && error.code === 'session-expired') { setNotice(error.message); setState({ status: 'signed-out' }) }
+      if (turn !== visit.current) return true
+      if (!(error instanceof AccountError) || error.code !== 'session-expired') return false
+      setNotice(error.message)
+      setState({ status: 'signed-out' })
+      return true
     }
   }, [account])
 
@@ -249,12 +254,11 @@ export default function PilotApp({ server }: { server: ServerConfig }) {
   const leave = (message = '') => { visit.current += 1; clearDrafts(window.localStorage); setNotice(message); setState({ status: 'signed-out' }) }
   const enter = (next: AccountState) => { visit.current += 1; setNotice(''); setState(next) }
 
-  if (state === 'loading') return <EntryPage><p role="status">{t('Conferindo sua conta…')}</p></EntryPage>
-  if (state === 'failed') return <EntryPage>
+  if (opening.error) return <EntryPage>
     <h1>{t('Não foi possível abrir sua conta')}</h1>
-    <ErrorNote text={notice} />
-    <button type="button" className="primary-button" onClick={() => { setState('loading'); void load() }}>{t('Tentar de novo')}</button>
+    <LoadFailed reading={opening} />
   </EntryPage>
+  if (state === 'loading') return <EntryPage><p role="status">{t('Conferindo sua conta…')}</p></EntryPage>
   switch (state.status) {
     case 'signed-out': return <EntryPage><SignIn account={account} native={native} notice={notice} onAccount={enter} /></EntryPage>
     case 'needs-invite': return <EntryPage><Invite account={account} email={state.email} kept={inviteForm?.email === state.email ? inviteForm : null} onAccount={enter} onSignOut={leave} /></EntryPage>

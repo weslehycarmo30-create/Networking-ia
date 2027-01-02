@@ -182,6 +182,13 @@ begin
   perform t.is('moderator names nobody', t.run(mod, format('select public.set_role(%L, ''admin'')', mod)), 'ERR OLIMPO_NOT_ALLOWED');
   perform t.is('moderator does not suspend the admin', t.run(mod, format('select public.set_suspended(%L, true)', admin)), 'ERR OLIMPO_NOT_ALLOWED');
   perform t.is('moderator suspends ana', t.run(mod, format('select public.set_suspended(%L, true)::text', ana)), '');
+  -- The answer of the first try can be lost, or two people on the staff can act at once.
+  perform t.is('suspending again is not an error', t.run(mod, format('select public.set_suspended(%L, true)::text', ana)), '');
+  perform t.is('nor by somebody else', t.run(admin, format('select public.set_suspended(%L, true)::text', ana)), '');
+  perform t.is('and leaves one line in the log, of who did it', (select string_agg(actor_id || ' ' || action, ',') from public.moderation_log where target_id = ana), mod || ' suspend');
+  perform t.is('she is still suspended', (select status from public.memberships where user_id = ana), 'suspended');
+  perform t.is('repeating does not skip the rules', t.run(mod, format('select public.set_suspended(%L, false)', admin)), 'ERR OLIMPO_NOT_ALLOWED');
+  perform t.is('nor for who is not a member', t.run(mod, format('select public.set_suspended(%L, false)', outsider)), 'ERR OLIMPO_NOT_ALLOWED');
   perform t.is('suspended reads no message', t.run(ana, 'select count(*) from public.messages'), '0');
   perform t.is('suspended writes no message', t.run(ana, format('insert into public.messages (room_id, author_id, body) values (''athena'', %L, ''x'')', ana)), rls);
   perform t.is('suspended reads why', t.run(ana, 'select status from public.memberships'), 'suspended');
@@ -229,6 +236,7 @@ begin
   perform t.is('and the invite is not spent', t.run(dora, format(enter, code, 'dora', 'Dora', true)), '');
 
   -- Deleting in the dashboard does the same as delete_account.
+  perform t.is('bringing back who was never suspended writes nothing', t.run(mod, format('select public.set_suspended(%L, false)::text', dora)) || (select count(*) from public.moderation_log where target_id = dora), '0');
   perform t.is('dora is suspended', t.run(mod, format('select public.set_suspended(%L, true)::text', dora)), '');
   delete from auth.users where id = dora;
   perform t.is('her code is kept too', (select private.is_suspended_email('pessoa8@example.test')::text), 'true');

@@ -855,4 +855,6 @@ export const ptBR: Record<string, string> = {
   "Recuperamos o que você ainda não tinha enviado.": "Recuperamos o que você ainda não tinha enviado.",
   "Recuperamos o que você ainda não tinha salvado.": "Recuperamos o que você ainda não tinha salvado.",
   "Recuperamos o que você ainda não tinha salvado. Cancelar volta ao que está no servidor.": "Recuperamos o que você ainda não tinha salvado. Cancelar volta ao que está no servidor.",
+  "O app também tenta de novo sozinho.": "O app também tenta de novo sozinho.",
+  "Tentando…": "Tentando…",
 }

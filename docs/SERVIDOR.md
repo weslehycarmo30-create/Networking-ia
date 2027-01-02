@@ -16,8 +16,9 @@
 | `20261229120000_pilot_foundation.sql` | A base | `20261230022431` | `a2016423db6bb72565176885c6b54ce3` |
 | `20261230120000_message_changes.sql` | `messages.updated_at`, para as salas buscarem só o que mudou | `20261230030039` | `2efb31b73363857fcf59876a1b2adfc8` |
 | `20261230130000_report_conflicts.sql` | Quem é denunciado não participa da própria denúncia; cancelar convite | `20261230095042` | `210775f534d795f56d33515e9acf5e2b` |
+| `20270102120000_suspend_once.sql` | Repetir uma suspensão ou reativação não grava outra linha no registro | **ainda não aplicada** | `38e0d0fb38f7330be43608fb0fcbc907` |
 
-- **Os três arquivos estão congelados.** Toda mudança no banco é um arquivo novo, aplicado só com um novo "sim" do proprietário.
+- **Os três arquivos aplicados estão congelados.** O quarto espera o "sim" do proprietário; o app funciona com ou sem ele. Toda mudança no banco é um arquivo novo, aplicado só com um novo "sim" do proprietário.
 - **Não reaplicar.** O número registrado no servidor é o da hora da aplicação e difere do nome do arquivo, mas o conteúdo é o mesmo. Compare pelo **nome**, não pelo número.
 - **Não usar `supabase db push`** neste projeto enquanto os números diferirem: a ferramenta compara números e trataria as três como pendentes. Aplique só o arquivo novo e confira a lista de migrações antes e depois. Se um dia for preciso usar a ferramenta, acerte antes o registro com `supabase migration repair`, que muda só o histórico, também com o "sim" do proprietário.
 
@@ -85,6 +86,7 @@ O app já tem as telas de entrada por e-mail, convite, conta suspensa, saída e 
 
 - **Telas próprias.** O piloto não usa as telas da demonstração, então nenhuma pessoa, contagem ou encontro fictício aparece junto de pessoas reais. O que ainda não foi ligado fica fora das telas, e a faixa do topo diz o que falta.
 - **Mensagens novas por consulta, não em tempo real.** A sala pergunta a cada 8 segundos só o que mudou (`messages.updated_at`), e só com a página visível. Sem mudanças, a resposta é quase vazia. A cada 5 minutos relê a sala, o que também retira mensagens de contas excluídas e percebe uma suspensão. Se o servidor não responde, espera cada vez mais, até 64 segundos. Tempo real exigiria uma conexão permanente por pessoa, com limite de conexões no plano gratuito, e mais código para reconectar. Se o piloto crescer, dá para trocar só essa parte.
+- **Volta da internet.** O celular avisa que voltou antes de a rede funcionar. Toda leitura que falha é tentada de novo sozinha (2, 4, 8, 16, 32 e depois 60 segundos), na hora quando a rede ou o app volta, e por botão. O que a pessoa envia nunca é reenviado sozinho.
 - **Texto digitado.** Fica no campo até o servidor confirmar e é guardado no aparelho por sala. Sobrevive a queda de internet e a sessão vencida. É apagado quando a pessoa sai ou exclui a conta. Repetir um envio que falhou não duplica a mensagem.
 - **Bloqueio.** Esconde mensagens, reações e citações da pessoa bloqueada na tela de quem bloqueou, e as salas só abrem depois que a lista de bloqueios chega. A pessoa bloqueada ainda pode ler o que o outro escreve, porque as salas são de todos os membros (D-02). O filtro é feito no app, não no banco.
 - **Denúncia.** O app nunca pede a cópia da denúncia, e o banco a recusa a quem não é da equipe.
